@@ -76,7 +76,7 @@ export default function TaxCompliance() {
               className="flex flex-col sm:flex-row flex-wrap gap-4 mb-8 w-full sm:w-auto"
             >
               <a
-                href="https://app.cpa.octondata.com/org/4S064E/register"
+                href="https://eazytaxes.octondata.com"
                 className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-lg font-semibold text-white transition-all hover:-translate-y-0.5 shadow-md hover:shadow-xl w-full sm:w-auto text-center"
                 style={{ background: '#0D9488', border: '2px solid #0D9488' }}
               >
@@ -709,7 +709,7 @@ export default function TaxCompliance() {
                   ))}
                 </ul>
                 <a
-                  href="https://app.cpa.octondata.com/org/4S064E/register"
+                  href="https://eazytaxes.octondata.com"
                   className="block w-full text-center py-3.5 rounded-lg font-semibold text-sm transition-all hover:-translate-y-0.5"
                   style={{
                     background: plan.featured ? '#0D9488' : '#FFF',
@@ -964,7 +964,7 @@ export default function TaxCompliance() {
             <h2 className="text-4xl mb-4 relative" style={{ fontFamily: "'DM Serif Display', Georgia, serif", color: '#0F172A', letterSpacing: '-0.02em' }}>Ready to file with confidence?</h2>
             <p className="text-lg mb-8 max-w-xl mx-auto relative" style={{ color: '#64748B' }}>Start your free profile now. No credit card required. You only pay when you are ready to file.</p>
             <a
-              href="https://app.cpa.octondata.com/org/4S064E/register"
+              href="https://eazytaxes.octondata.com"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-10 py-4 rounded-lg font-semibold text-white transition-all relative hover:-translate-y-0.5 shadow-lg hover:shadow-xl"
