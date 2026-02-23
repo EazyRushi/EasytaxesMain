@@ -73,7 +73,7 @@ export function TaxComplianceNavbar() {
                         FAQ
                     </a>
                     <a
-                        href="https://app.cpa.octondata.com/org/4S064E/register"
+                        href="https://eazytaxes.octondata.com"
                         className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white transition-all hover:-translate-y-0.5 shadow-md hover:shadow-lg"
                         style={{ background: '#0D9488' }}
                     >
@@ -83,7 +83,7 @@ export function TaxComplianceNavbar() {
 
                 {/* Mobile CTA */}
                 <a
-                    href="https://app.cpa.octondata.com/org/4S064E/register"
+                    href="https://eazytaxes.octondata.com"
                     className="md:hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold text-white"
                     style={{ background: '#0D9488' }}
                 >
