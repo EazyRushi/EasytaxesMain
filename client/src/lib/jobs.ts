@@ -6,10 +6,9 @@
 // questions can never fall out of sync. To add / edit a role, change ONLY
 // this file.
 //
-// NOTE: salary/stipend values were left as "" (blank) because the source
-// document listed them as "[set range]" / "[set stipend]". A blank salary is
-// simply not rendered. Fill in the `salary` field for each role when the
-// ranges are confirmed.
+// NOTE: salary is a monthly INR range. Full-time roles are set to
+// ₹35,000–₹75,000 / month and internships to ₹5,000–₹25,000 / month (stipend),
+// per the client. A blank salary ("") is simply not rendered, if ever needed.
 // =============================================================================
 
 export interface JobPosting {
@@ -45,7 +44,7 @@ export const jobs: JobPosting[] = [
         location: LOCATION,
         timings: TIMINGS,
         experience: "4 to 8 years",
-        salary: "",
+        salary: "₹35,000 – ₹75,000 / month",
         description:
             "EazyTaxes Inc is looking for an all-rounder Manager to independently own client engagements end to end, covering US tax, audit, virtual CFO work, and payroll, rather than specializing in a single function. This is a managerial role for someone who can pick up any area of the practice, train themselves into it quickly, and take ownership without needing to be walked through every new task. The person will directly manage a small team and report to the founder.",
         responsibilities: [
@@ -81,7 +80,7 @@ export const jobs: JobPosting[] = [
         location: LOCATION,
         timings: TIMINGS,
         experience: "1 to 3 years",
-        salary: "",
+        salary: "₹35,000 – ₹75,000 / month",
         description:
             "We are hiring a US Tax Filing Associate to prepare individual and business tax returns under senior review, for a growing book of US clients across multiple states.",
         responsibilities: [
@@ -112,7 +111,7 @@ export const jobs: JobPosting[] = [
         location: LOCATION,
         timings: TIMINGS,
         experience: "1 to 4 years",
-        salary: "",
+        salary: "₹35,000 – ₹75,000 / month",
         description:
             "EazyTaxes Inc is looking for an Accounting Associate to manage bookkeeping, payroll support, and financial statement preparation for US-based clients.",
         responsibilities: [
@@ -143,7 +142,7 @@ export const jobs: JobPosting[] = [
         location: LOCATION,
         timings: TIMINGS,
         experience: "0 years (Students / Freshers)",
-        salary: "",
+        salary: "₹5,000 – ₹25,000 / month (stipend)",
         description:
             "A hands-on internship for CA, CS, or CMA students, or recent graduates who want to build a career in US taxation. Interns will work directly under senior associates on live client files.",
         responsibilities: [
@@ -173,7 +172,7 @@ export const jobs: JobPosting[] = [
         location: LOCATION,
         timings: TIMINGS,
         experience: "0 years (Students / Freshers)",
-        salary: "",
+        salary: "₹5,000 – ₹25,000 / month (stipend)",
         description:
             "EazyTaxes Inc is looking for a Marketing Intern to support content, outreach, and brand-building efforts as the firm scales its US-facing tax and accounting services.",
         responsibilities: [
