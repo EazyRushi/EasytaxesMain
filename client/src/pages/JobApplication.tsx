@@ -6,55 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Upload, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Upload, CheckCircle2, MapPin, Clock, Briefcase } from "lucide-react";
 import { Link } from "wouter";
-
-// Job-specific screening questions
-const screeningQuestions: Record<string, string[]> = {
-  "business-development-intern": [
-    "Why are you interested in business development, specifically in the accounting and IT services industry?",
-    "Describe any experience you have with content creation, social media marketing, or proposal writing.",
-    "How comfortable are you with reaching out to potential clients via email and LinkedIn?",
-    "What are your career goals for the next 2-3 years?"
-  ],
-  "business-development-manager": [
-    "Describe your most successful business development campaign or client acquisition. What was your strategy and what results did you achieve?",
-    "How do you approach LinkedIn marketing for B2B services? Share specific tactics you've used.",
-    "What is your experience with international clients, particularly in USA or UK markets?",
-    "How do you handle rejection and maintain motivation in sales-driven roles?",
-    "What is your expected salary and notice period?"
-  ],
-  "us-tax-accountant": [
-    "How many years of US tax preparation experience do you have, and what types of returns have you prepared (1040, 1120, 1065, etc.)?",
-    "Which tax software are you proficient in?",
-    "Are you currently an Enrolled Agent or working towards the EA credential?",
-    "Describe your experience with a complex tax situation you handled and how you resolved it.",
-    "Are you comfortable working flexible hours during US tax season (January-April)?"
-  ],
-  "us-tax-resolution-specialist": [
-    "Describe your experience with IRS tax resolution cases. What types of cases have you handled (OIC, installment agreements, audit defense, etc.)?",
-    "Are you currently an Enrolled Agent or CPA? If EA, what is your PTIN number?",
-    "What is your success rate with Offer in Compromise submissions?",
-    "Describe a particularly challenging tax resolution case you handled and the outcome.",
-    "How do you stay current with changes to IRS collection procedures and policies?",
-    "What is your expected salary and notice period?"
-  ],
-  "us-tax-preparation-specialist---senior-accountant": [
-    "What is your total experience in US tax preparation, and what is the most complex type of return you've prepared?",
-    "Do you hold a CPA, EA, or CA credential? Please specify.",
-    "Describe your experience with team leadership or mentoring junior accountants.",
-    "What types of specialized tax areas are you most experienced in (partnerships, trusts, international, etc.)?",
-    "How do you approach tax planning conversations with clients?",
-    "What is your expected salary and current notice period?"
-  ]
-};
+import { getJobBySlug } from "@/lib/jobs";
 
 export default function JobApplication() {
   const [, params] = useRoute("/careers/:jobTitle/apply");
   const jobSlug = params?.jobTitle || "";
-  const jobTitle = jobSlug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const job = getJobBySlug(jobSlug);
 
-  const questions = screeningQuestions[jobSlug] || [];
+  const jobTitle = job?.title || "";
+  const questions = job?.screeningQuestions || [];
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -77,7 +39,14 @@ export default function JobApplication() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, field: 'resume' | 'coverLetter') => {
     if (e.target.files && e.target.files[0]) {
-      setFormData({ ...formData, [field]: e.target.files[0] });
+      const file = e.target.files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        setError(`${field === 'resume' ? 'Resume' : 'Cover letter'} is too large. Maximum size is 5MB.`);
+        e.target.value = "";
+        return;
+      }
+      setError("");
+      setFormData({ ...formData, [field]: file });
     }
   };
 
@@ -123,8 +92,14 @@ export default function JobApplication() {
       if (response.ok) {
         setIsSubmitted(true);
       } else {
-        const data = await response.json();
-        setError(data.message || "Failed to submit application. Please try again.");
+        let message = "Failed to submit application. Please try again.";
+        try {
+          const data = await response.json();
+          message = data.message || message;
+        } catch {
+          // response had no JSON body
+        }
+        setError(message);
       }
     } catch (error) {
       console.error("Error submitting application:", error);
@@ -133,6 +108,27 @@ export default function JobApplication() {
       setIsSubmitting(false);
     }
   };
+
+  // Guard: unknown / invalid job slug — don't render a broken application form.
+  if (!job) {
+    return (
+      <div className="min-h-screen bg-slate-50 font-sans">
+        <Navbar />
+        <div className="max-w-2xl mx-auto px-4 py-24 text-center">
+          <h1 className="text-4xl font-bold text-slate-900 mb-4">Position not found</h1>
+          <p className="text-xl text-slate-600 mb-8">
+            This role may have been filled or the link is out of date. Please check our current openings.
+          </p>
+          <Link href="/careers">
+            <Button className="bg-primary hover:bg-primary/90">
+              <ArrowLeft className="mr-2 w-4 h-4" /> View open positions
+            </Button>
+          </Link>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (isSubmitted) {
     return (
@@ -172,6 +168,14 @@ export default function JobApplication() {
           <h1 className="text-4xl md:text-5xl font-bold mb-6 tracking-tight text-slate-900">
             Apply for <span className="text-primary">{jobTitle}</span>
           </h1>
+
+          {/* Role meta */}
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700 mb-6">
+            <span className="inline-flex items-center gap-1.5"><Briefcase className="w-4 h-4 text-primary" /> {job.type} · {job.experience}</span>
+            <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary" /> {job.location}</span>
+            <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4 text-primary" /> {job.timings}</span>
+          </div>
+
           <p className="text-lg md:text-xl text-slate-700 mb-4 leading-relaxed">
             Fill out the form below to submit your application. We'll review it and get back to you within 3-5 business days.
           </p>
@@ -183,6 +187,42 @@ export default function JobApplication() {
 
       <section className="py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* About this role */}
+          <details className="mb-8 bg-white rounded-xl border border-slate-200 p-6 group">
+            <summary className="cursor-pointer font-semibold text-slate-900 flex items-center justify-between list-none">
+              <span>About this role</span>
+              <span className="text-primary text-sm group-open:hidden">Show details</span>
+              <span className="text-primary text-sm hidden group-open:inline">Hide details</span>
+            </summary>
+            <div className="mt-4 space-y-6">
+              <p className="text-slate-700 leading-relaxed">{job.description}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                  <h4 className="text-sm font-bold uppercase tracking-wide text-slate-900 mb-3">Key Responsibilities</h4>
+                  <ul className="space-y-2">
+                    {job.responsibilities.map((item, i) => (
+                      <li key={i} className="flex gap-2 text-sm text-slate-600 leading-relaxed">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold uppercase tracking-wide text-slate-900 mb-3">Requirements</h4>
+                  <ul className="space-y-2">
+                    {job.requirements.map((item, i) => (
+                      <li key={i} className="flex gap-2 text-sm text-slate-600 leading-relaxed">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </details>
+
           <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 space-y-8">
             {/* Personal Information */}
             <div>
@@ -355,7 +395,7 @@ export default function JobApplication() {
                         id={`question-${index}`}
                         rows={4}
                         required
-                        value={formData.screeningAnswers[index]}
+                        value={formData.screeningAnswers[index] || ""}
                         onChange={(e) => handleScreeningAnswer(index, e.target.value)}
                         placeholder="Please provide a detailed answer..."
                         className="mt-2"
@@ -376,7 +416,7 @@ export default function JobApplication() {
                   rows={6}
                   value={formData.additionalInfo}
                   onChange={(e) => setFormData({ ...formData, additionalInfo: e.target.value })}
-                  placeholder="Tell us about any additional skills, certifications, achievements, or why you're excited about joining Eazy Taxes..."
+                  placeholder="Tell us about any additional skills, certifications, achievements, or why you're excited about joining Eazytaxes..."
                   className="mt-2"
                 />
               </div>
