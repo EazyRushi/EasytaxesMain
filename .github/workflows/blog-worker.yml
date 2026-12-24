@@ -1,0 +1,43 @@
+name: Blog worker
+
+on:
+  schedule:
+    - cron: "30 13 * * *" # daily 13:30 UTC (8:30 am US Eastern, 7 pm India)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list new items (no AI calls, no database writes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blog-worker
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm blog:test
+      - name: Run worker
+        run: pnpm blog:worker ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          BLOG_DB_URL_WORKER: ${{ secrets.BLOG_DB_URL_WORKER }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REVIEWER_EMAILS: ${{ secrets.REVIEWER_EMAILS }}
+          CONGRESS_API_KEY: ${{ secrets.CONGRESS_API_KEY }}
+          ALERT_FROM: ${{ vars.ALERT_FROM }}
+          SITE_URL: https://eazytaxes.com
+          MAX_POSTS_PER_RUN: ${{ vars.MAX_POSTS_PER_RUN || '3' }}

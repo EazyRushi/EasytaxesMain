@@ -3,6 +3,41 @@ import { Calendar, Tag, ExternalLink } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { fetchPosts } from "@/lib/blog-api";
+import { formatDate } from "@shared/blog";
+
+// Newest articles from the Eazytaxes blog, shown above the curated outside reading.
+function LatestPosts() {
+  const { data: posts } = useQuery({ queryKey: ["blog-posts", "latest"], queryFn: () => fetchPosts(3) });
+  if (!posts?.length) return null;
+  return (
+    <section className="pt-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Latest from our blog</h2>
+          <Link href="/blog" className="text-cyan-600 hover:text-cyan-700 font-semibold text-sm whitespace-nowrap">All articles →</Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {posts.map((post) => (
+            <Link
+              key={post.slug}
+              href={`/blog/${post.slug}`}
+              className="group bg-white rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all border border-slate-100 hover:border-cyan-200 flex flex-col"
+            >
+              <span className="text-xs font-semibold text-cyan-600 uppercase tracking-wider">{post.source_name}</span>
+              <span className="text-lg font-bold text-slate-900 mt-2 group-hover:text-cyan-600 transition-colors">{post.title}</span>
+              <span className="text-sm text-slate-600 mt-2 line-clamp-3">{post.description}</span>
+              <span className="text-xs text-slate-500 mt-auto pt-4">{formatDate(post.published_at)}</span>
+            </Link>
+          ))}
+        </div>
+        <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight mt-14">Recommended reading</h2>
+      </div>
+    </section>
+  );
+}
 
 const blogs = [
   {
@@ -117,6 +152,8 @@ export default function Blog() {
           </motion.div>
         </div>
       </section>
+
+      <LatestPosts />
 
       {/* Blog Grid */}
       <section className="py-10 px-4 sm:px-6 lg:px-8">

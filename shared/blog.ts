@@ -1,0 +1,100 @@
+// Blog types and rendering shared by the React pages, the Cloudflare functions and the worker.
+
+import { Marked, type Tokens } from "marked";
+
+export type PostStatus = "draft" | "held" | "published" | "rejected";
+
+export interface PublicPost {
+  slug: string;
+  title: string;
+  description: string;
+  body_md: string;
+  tags: string[];
+  source_url: string;
+  source_title: string;
+  source_name: string;
+  disclaimer: string;
+  published_at: string;
+  updated_at: string;
+}
+
+export interface PostListItem {
+  slug: string;
+  title: string;
+  description: string;
+  tags: string[];
+  source_name: string;
+  published_at: string;
+}
+
+export interface ReviewPost extends Omit<PublicPost, "published_at"> {
+  id: string;
+  status: PostStatus;
+  source_key: string;
+  checks: CheckReport;
+  checks_passed: boolean;
+  model: string | null;
+  created_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  published_at: string | null;
+}
+
+/** What the worker records about how a draft was checked. Shown on the approval screen. */
+export interface CheckReport {
+  ai?: { verdict: "pass" | "fail"; issues: { claim: string; problem: string }[]; summary: string };
+  code?: { checked: number; missing: { kind: "date" | "amount" | "form" | "percent"; value: string }[] };
+  error?: string;
+}
+
+export const DEFAULT_DISCLAIMER =
+  "This article is general information based on the official source linked above, not tax or legal advice for your situation. " +
+  "Rules change and details depend on your facts. Talk to a qualified tax professional before acting on it.";
+
+export function slugify(input: string, maxLength = 80): string {
+  const slug = input
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.slice(0, maxLength).replace(/-+$/g, "") || "post";
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+const SAFE_URL = /^(https?:|mailto:|\/(?!\/)|#)/i;
+
+// Raw HTML in Markdown is shown as text, and links are limited to safe schemes,
+// so drafts written by the AI or edited by a reviewer can't inject markup or scripts.
+const marked = new Marked({
+  gfm: true,
+  renderer: {
+    html({ text }: Tokens.HTML | Tokens.Tag) {
+      return escapeHtml(text);
+    },
+    link({ href, title, tokens }: Tokens.Link) {
+      const label = this.parser.parseInline(tokens);
+      if (!SAFE_URL.test(href)) return label;
+      const external = /^https?:/i.test(href) && !/^https?:\/\/(www\.)?eazytaxes\.com/i.test(href);
+      const t = title ? ` title="${escapeHtml(title)}"` : "";
+      const rel = external ? ` target="_blank" rel="noopener"` : "";
+      return `<a href="${escapeHtml(href)}"${t}${rel}>${label}</a>`;
+    },
+    image({ text }: Tokens.Image) {
+      // Posts don't embed remote images; show the alt text instead.
+      return escapeHtml(text);
+    },
+  },
+});
+
+export function renderMarkdown(md: string): string {
+  return marked.parse(md, { async: false }) as string;
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+}

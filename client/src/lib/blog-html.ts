@@ -1,0 +1,64 @@
+// HTML strings for the server-rendered blog pages (functions/blog/*). Crawlers and the first paint
+// get this markup; the React app then replaces it with the full page. Lives under client/src so
+// Tailwind keeps these class names in the CSS build.
+
+import { formatDate, renderMarkdown, type PostListItem, type PublicPost } from "../../../shared/blog";
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export const BLOG_CLASSES = {
+  page: "min-h-screen bg-white text-slate-900",
+  container: "max-w-3xl mx-auto px-5 sm:px-6",
+  eyebrow: "text-xs font-semibold uppercase tracking-widest text-[#3FB9CB]",
+  title: "text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight text-slate-900",
+  meta: "text-sm text-slate-500",
+  prose:
+    "prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-[#2a9fb0] prose-a:font-semibold prose-li:my-1",
+  sourceBox: "rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6",
+  disclaimer: "text-xs leading-relaxed text-slate-500",
+  cta: "inline-flex items-center justify-center rounded-full bg-[#3FB9CB] px-7 py-3 text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-cyan-500/20 hover:bg-[#35a6b7]",
+  card: "block rounded-2xl border border-slate-200 p-6 hover:border-[#3FB9CB] hover:shadow-lg transition",
+};
+
+const header = `<header class="border-b border-slate-100"><div class="${BLOG_CLASSES.container} flex items-center justify-between py-5">
+<a href="/" class="font-bold text-lg">eazytaxes Inc.</a>
+<nav class="flex gap-5 text-sm font-semibold"><a href="/blog">Blog</a><a href="/resources">Resources</a><a href="/contact">Contact</a></nav></div></header>`;
+
+export function articleHtml(post: PublicPost): string {
+  const c = BLOG_CLASSES;
+  return `<div class="${c.page}">${header}
+<main class="${c.container} py-12 sm:py-16">
+<nav class="${c.meta} mb-6"><a href="/">Home</a> / <a href="/blog">Blog</a></nav>
+<article>
+<p class="${c.eyebrow}">${esc(post.source_name)}</p>
+<h1 class="${c.title} mt-3">${esc(post.title)}</h1>
+<p class="${c.meta} mt-4">Published <time datetime="${esc(post.published_at)}">${formatDate(post.published_at)}</time> · Eazytaxes editorial team</p>
+<div class="${c.prose} mt-10">${renderMarkdown(post.body_md)}</div>
+<aside class="${c.sourceBox} mt-12"><p class="font-semibold">Official source</p>
+<p class="mt-1"><a href="${esc(post.source_url)}" rel="noopener" class="text-[#2a9fb0] font-semibold underline">${esc(post.source_title)}</a> · ${esc(post.source_name)}</p>
+<p class="${c.disclaimer} mt-4">${esc(post.disclaimer)}</p></aside>
+<div class="mt-12 text-center"><p class="text-lg font-bold">Have a question about how this affects you?</p>
+<a href="/contact" class="${c.cta} mt-4">Book a consultation</a></div>
+</article></main></div>`;
+}
+
+export function listHtml(posts: PostListItem[]): string {
+  const c = BLOG_CLASSES;
+  const items = posts.length
+    ? posts
+        .map(
+          (p) => `<li><a href="/blog/${esc(p.slug)}" class="${c.card}">
+<p class="${c.eyebrow}">${esc(p.source_name)} · ${formatDate(p.published_at)}</p>
+<h2 class="text-xl font-bold mt-2">${esc(p.title)}</h2>
+<p class="text-slate-600 mt-2">${esc(p.description)}</p></a></li>`,
+        )
+        .join("\n")
+    : `<li class="text-slate-500">New articles are on the way.</li>`;
+  return `<div class="${c.page}">${header}
+<main class="${c.container} py-12 sm:py-16">
+<p class="${c.eyebrow}">Eazytaxes blog</p>
+<h1 class="${c.title} mt-3">US tax updates, explained</h1>
+<p class="text-lg text-slate-600 mt-4">Plain-English summaries of new IRS, Treasury and state tax guidance, each linked to its official source and reviewed by our team.</p>
+<ul class="mt-10 grid gap-5">${items}</ul></main></div>`;
+}

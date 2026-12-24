@@ -74,6 +74,7 @@ export function Footer() {
                 </button>
               </li>
               <li><Link href="/careers" className="text-slate-400 hover:text-[#3FB9CB] text-sm transition-colors">Careers</Link></li>
+              <li><Link href="/blog" className="text-slate-400 hover:text-[#3FB9CB] text-sm transition-colors">Blog</Link></li>
               <li><Link href="/resources" className="text-slate-400 hover:text-[#3FB9CB] text-sm transition-colors">Resources</Link></li>
               <li><Link href="/contact" className="text-slate-400 hover:text-[#3FB9CB] text-sm transition-colors">Contact</Link></li>
             </ul>

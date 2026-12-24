@@ -88,6 +88,16 @@ export async function prerender() {
   });
   await writeFile(path.join(OUT, "app.html"), fillTemplate(template, appHead));
 
+  // 2b. Shell for the blog pages rendered by functions/blog/*. The function swaps the marked
+  // head region for each post's own tags and fills #root.
+  const blogShellHead = `<!--BLOG_HEAD_START-->${buildHead({
+    title: "Eazytaxes Blog",
+    description: "Eazytaxes blog.",
+    noindex: true,
+    ogImage: DEFAULT_OG_IMAGE,
+  })}<!--BLOG_HEAD_END-->`;
+  await writeFile(path.join(OUT, "blog-shell.html"), fillTemplate(template, blogShellHead));
+
   // 3. Real 404: Cloudflare Pages serves 404.html with a 404 status for unknown paths.
   const notFoundHead = buildHead({
     title: "Page not found | Eazytaxes",
@@ -104,6 +114,12 @@ export async function prerender() {
     ...APP_ROUTES.map((r: string) => `${r}  /app  200`),
   ];
   await writeFile(path.join(OUT, "_redirects"), redirects.join("\n") + "\n");
+
+  // Only these paths run Cloudflare functions; everything else is served straight from static files.
+  await writeFile(
+    path.join(OUT, "_routes.json"),
+    JSON.stringify({ version: 1, include: ["/api/*", "/blog", "/blog/*", "/blog-sitemap.xml"], exclude: [] }, null, 2) + "\n",
+  );
 
   await writeFile(
     path.join(OUT, "_headers"),
@@ -122,12 +138,12 @@ export async function prerender() {
   );
 
   // The admin route stays out of robots.txt so the file doesn't advertise it; the shell's noindex covers it.
-  const disallow = APP_ROUTES.filter((r: string) => r !== "/EazytaxesAdmin").map(
+  const disallow = APP_ROUTES.filter((r: string) => r !== "/EazytaxesAdmin" && r !== "/blog-review").map(
     (r: string) => `Disallow: ${r.replace("/*", "/")}`,
   );
   await writeFile(
     path.join(OUT, "robots.txt"),
-    ["User-agent: *", "Allow: /", ...disallow, "", `Sitemap: ${SITE_URL}/sitemap.xml`, ""].join("\n"),
+    ["User-agent: *", "Allow: /", ...disallow, "Disallow: /blog-shell", "", `Sitemap: ${SITE_URL}/sitemap.xml`, `Sitemap: ${SITE_URL}/blog-sitemap.xml`, ""].join("\n"),
   );
 
   console.log(`prerender done: ${PUBLIC_PAGES.length} pages, app shell, 404, sitemap, robots`);

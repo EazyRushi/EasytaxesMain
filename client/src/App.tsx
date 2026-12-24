@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -33,6 +34,10 @@ import Recommendation from "@/pages/formation/Recommendation";
 import Careers from "@/pages/Careers";
 import JobApplication from "@/pages/JobApplication";
 import Blog from "@/pages/Blog";
+import BlogIndex from "@/pages/blog/BlogIndex";
+import BlogPost from "@/pages/blog/BlogPost";
+// The approval screen pulls in the sign-in SDK, so it loads only when opened.
+const BlogReview = lazy(() => import("@/pages/blog/BlogReview"));
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import CookieNotice from "@/pages/CookieNotice";
@@ -67,6 +72,13 @@ function Router() {
       <Route path="/careers" component={Careers} />
       <Route path="/careers/:jobTitle/apply" component={JobApplication} />
       <Route path="/resources" component={Blog} />
+      <Route path="/blog" component={BlogIndex} />
+      <Route path="/blog/:slug" component={BlogPost} />
+      <Route path="/blog-review">
+        <Suspense fallback={null}>
+          <BlogReview />
+        </Suspense>
+      </Route>
       <Route path="/privacy-policy" component={PrivacyPolicy} />
       <Route path="/terms-of-service" component={TermsOfService} />
       <Route path="/cookie-notice" component={CookieNotice} />

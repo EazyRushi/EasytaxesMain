@@ -1,0 +1,65 @@
+# Eazytaxes blog
+
+A daily worker turns new official tax announcements into draft posts. A signed-in reviewer
+edits and approves each one before it appears on eazytaxes.com/blog.
+
+```
+GitHub Actions (daily)            Neon (blog database)          Cloudflare Pages (eazytaxes.com)
+blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀──────  functions/api/blog/*   (API)
+  9 official sources              role blog_worker:              functions/blog/*       (article HTML for Google)
+  Claude writes + checks            insert drafts only           /blog, /blog/:slug     (React pages)
+  code compares numbers           role blog_web:                 /blog-review           (approval screen, Neon Auth)
+  emails reviewers (Resend)         read + reviewer updates
+```
+
+## Safety rules, and where they're enforced
+
+| Rule | Enforced by |
+|---|---|
+| The worker can create drafts but can't publish | `blog/db/roles.sql`: `blog_worker` may only insert rows with status `draft`/`held` (row-level security), has no update/delete on posts |
+| A published post always records who approved it and when | `published_has_review` check constraint in `schema.sql` |
+| Only listed reviewers can approve | `blog/server/auth.ts` verifies the Neon Auth JWT and checks `REVIEWER_EMAILS` |
+| Every post keeps its source, check results, reviewer and time | `posts` columns + append-only `post_events` |
+| Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
+| A failed run publishes nothing and sends an alert | `run.ts` records the failure in `runs` and emails reviewers |
+| Keys never live in code | GitHub Actions secrets and Cloudflare Pages environment variables only |
+
+## One-time setup
+
+1. **Neon project.** Create a new project (for example `eazytaxes-blog`). Keep it separate from client data.
+2. **Schema.** With the owner connection string:
+   `psql "$OWNER_URL" -f blog/db/schema.sql`
+3. **Roles.** Create `blog_worker` and `blog_web` (Neon console → Roles, or `neonctl roles create --name blog_worker`),
+   then `psql "$OWNER_URL" -f blog/db/roles.sql`. Copy each role's connection string (pooled).
+4. **Neon Auth.** Enable Auth on the project. Create an account for each reviewer, then **turn off open sign-up**
+   (or require email verification) so nobody else can register a reviewer's address. Enable Google sign-in if wanted.
+5. **Cloudflare Pages** → Settings → Environment variables (Production):
+   - `BLOG_DB_URL` = blog_web connection string (encrypt)
+   - `NEON_AUTH_URL` = the Neon Auth URL
+   - `REVIEWER_EMAILS` = comma-separated reviewer emails
+   - `VITE_NEON_AUTH_URL` = same Neon Auth URL (used at build time by the approval screen)
+6. **GitHub** → repository Settings → Secrets and variables → Actions:
+   - Secrets: `BLOG_DB_URL_WORKER`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `REVIEWER_EMAILS`, optional `CONGRESS_API_KEY` (free from api.data.gov)
+   - Variables (optional): `ALERT_FROM` (a sender on a domain verified in Resend), `MAX_POSTS_PER_RUN`
+7. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
+
+## Running locally
+
+```bash
+pnpm blog:test                  # fact-check unit tests
+pnpm blog:worker --dry-run      # list new items from all sources; no AI calls, no writes
+pnpm tsx blog/worker/check-sources.ts   # test every source reader, including full-text fetch
+BLOG_DB_URL_WORKER=... ANTHROPIC_API_KEY=... pnpm blog:worker
+```
+
+## Costs
+
+Each drafted post makes two Claude calls (write + check) plus one selection call per run. With the default
+`MAX_POSTS_PER_RUN=3` this is typically well under $1 per post. The blog fits Neon's free plan and GitHub
+Actions' free minutes. Move to a paid Neon plan before client data joins this project: the free plan keeps
+only 6 hours of restore history.
+
+## Model
+
+The worker uses `claude-opus-5-5`, the current Opus model. The architecture document named "Claude Opus 5.6",
+which doesn't exist yet; change `MODEL` in `blog/worker/ai.ts` when a newer model is released.

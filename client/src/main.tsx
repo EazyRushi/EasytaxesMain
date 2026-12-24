@@ -19,7 +19,9 @@ if (!rootElement) {
       </ErrorBoundary>
     );
     // Public pages arrive prerendered (script/prerender.ts); attach to that HTML instead of redrawing it.
-    if (rootElement.hasChildNodes()) {
+    // Blog pages from functions/blog/* carry data-replace: their markup is a crawler-friendly
+    // preview, so the app renders fresh over it instead of hydrating.
+    if (rootElement.hasChildNodes() && !rootElement.hasAttribute("data-replace")) {
       hydrateRoot(rootElement, app);
     } else {
       createRoot(rootElement).render(app);

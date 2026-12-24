@@ -150,6 +150,7 @@ export const APP_ROUTES = [
   "/EazytaxesAdmin",
   "/formation/get-started",
   "/formation/recommendation",
+  "/blog-review",
   "/careers/*",
 ];
 
