@@ -2,23 +2,23 @@
 // worth a post, writes a draft from the source text, checks it twice, and saves it for review.
 // It never publishes: the database role it uses can only create drafts.
 //
-//   pnpm blog:worker              normal run
+//   pnpm blog:worker              normal run (suggests up to MAX_POSTS_PER_RUN drafts; reviewers publish 1-2 a day)
 //   pnpm blog:worker --dry-run    fetch and list new items only; no AI calls, no database writes
 //
 // Env: BLOG_DB_URL_WORKER, ANTHROPIC_API_KEY, RESEND_API_KEY, REVIEWER_EMAILS, SITE_URL,
-//      CONGRESS_API_KEY (optional), MAX_POSTS_PER_RUN (default 3), LOOKBACK_DAYS (default 7)
+//      CONGRESS_API_KEY (optional), MAX_POSTS_PER_RUN (default 5), MIN_SCORE (default 3), LOOKBACK_DAYS (default 7)
 
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
 import { checkDraft, MODEL, scoreItems, writeDraft, type Candidate } from "./ai";
-import { missingFacts } from "./facts";
+import { matchFacts } from "./facts";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
 import type { FoundItem, SourceAdapter } from "./sources/types";
 import { fetchArticleText } from "./text";
 
 const DRY_RUN = process.argv.includes("--dry-run");
-const MAX_POSTS = Number(process.env.MAX_POSTS_PER_RUN ?? 3);
+const MAX_POSTS = Number(process.env.MAX_POSTS_PER_RUN ?? 5);
 const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS ?? 7);
 const MIN_SCORE = Number(process.env.MIN_SCORE ?? 3);
 
@@ -127,7 +127,7 @@ async function main() {
           text,
         });
         const ai = await checkDraft(draft, text, Boolean(adapter.isBill));
-        const code = missingFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, `${item.title}\n${text}`);
+        const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, `${item.title}\n${text}`);
         const passed = ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0;
 
         let slug = slugify(draft.title);

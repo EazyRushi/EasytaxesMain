@@ -58,6 +58,7 @@ export default function BlogReview() {
   const [phase, setPhase] = useState<"loading" | "signed-out" | "not-reviewer" | "ready">("loading");
   const [reviewer, setReviewer] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
+  const [quota, setQuota] = useState<{ used: number; limit: number }>({ used: 0, limit: 2 });
   const [tab, setTab] = useState<Tab>("waiting");
   const [posts, setPosts] = useState<ReviewPost[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -69,7 +70,8 @@ export default function BlogReview() {
   const checkAccess = useCallback(async () => {
     if (!authConfigured()) return setPhase("signed-out");
     try {
-      const me = await api<{ email: string; runs: Run[] }>("/api/blog/review/me");
+      const me = await api<{ email: string; runs: Run[]; publishedToday: number; publishLimit: number }>("/api/blog/review/me");
+      setQuota({ used: me.publishedToday, limit: me.publishLimit });
       setReviewer(me.email);
       setRuns(me.runs);
       setPhase("ready");
@@ -96,6 +98,7 @@ export default function BlogReview() {
   const selected = posts.find((p) => p.id === selectedId) ?? null;
 
   const onUpdated = (post: ReviewPost) => {
+    if (post.status === "published") setQuota((q) => ({ ...q, used: q.used + 1 }));
     setPosts((list) => {
       const stillInTab = TAB_STATUSES[tab].includes(post.status);
       return stillInTab ? list.map((p) => (p.id === post.id ? post : p)) : list.filter((p) => p.id !== post.id);
@@ -159,7 +162,11 @@ export default function BlogReview() {
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-[320px_1fr] gap-6 items-start">
+      <p className="text-sm text-slate-600 mb-5">
+        Published today: <b>{quota.used} of {quota.limit}</b>. The worker suggests up to 5 drafts a day; publish only the best 1–2.
+      </p>
+
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
         <ul className="grid gap-2">
           {posts.length === 0 && (
             <li className="text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl p-5">
@@ -187,7 +194,7 @@ export default function BlogReview() {
         </ul>
 
         {selected ? (
-          <Editor key={selected.id + selected.updated_at} post={selected} onUpdated={onUpdated} />
+          <Editor key={selected.id + selected.updated_at} post={selected} onUpdated={onUpdated} limitReached={quota.used >= quota.limit} />
         ) : (
           posts.length > 0 && <p className="text-slate-500">Choose a post to review.</p>
         )}
@@ -353,7 +360,23 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   );
 }
 
-function Editor({ post, onUpdated }: { post: ReviewPost; onUpdated: (p: ReviewPost) => void }) {
+const KIND_LABEL: Record<string, string> = {
+  date: "Date",
+  amount: "Amount",
+  percent: "Percent",
+  form: "Form",
+  section: "Code section",
+  citation: "IRS citation",
+};
+
+interface HistoryEntry {
+  action: string;
+  actor: string;
+  note: string | null;
+  at: string;
+}
+
+function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated: (p: ReviewPost) => void; limitReached: boolean }) {
   const { toast } = useToast();
   const [title, setTitle] = useState(post.title);
   const [description, setDescription] = useState(post.description);
@@ -362,17 +385,25 @@ function Editor({ post, onUpdated }: { post: ReviewPost; onUpdated: (p: ReviewPo
   const [body, setBody] = useState(post.body_md);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  useEffect(() => {
+    api<{ history: HistoryEntry[] }>(`/api/blog/review/posts/${post.id}`)
+      .then((d) => setHistory(d.history))
+      .catch(() => setHistory([]));
+  }, [post.id, post.updated_at]);
 
   const dirty =
     title !== post.title || description !== post.description || slug !== post.slug || body !== post.body_md || tags !== post.tags.join(", ");
-  const previewHtml = useMemo(() => (preview ? renderMarkdown(body) : ""), [preview, body]);
+  const previewHtml = useMemo(() => renderMarkdown(body), [body]);
 
   const run = async (label: string, fn: () => Promise<{ post: ReviewPost }>) => {
     setBusy(true);
     try {
       const { post: updated } = await fn();
       onUpdated(updated);
+      setNote("");
       toast({ title: label });
     } catch (err) {
       toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
@@ -382,7 +413,7 @@ function Editor({ post, onUpdated }: { post: ReviewPost; onUpdated: (p: ReviewPo
   };
 
   const save = () =>
-    run("Changes saved", () =>
+    run("Edits saved", () =>
       api(`/api/blog/review/posts/${post.id}`, {
         method: "PATCH",
         body: JSON.stringify({
@@ -393,121 +424,180 @@ function Editor({ post, onUpdated }: { post: ReviewPost; onUpdated: (p: ReviewPo
           tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         }),
       }),
-    );
+    ).then(() => setEditing(false));
 
   const decide = (decision: "publish" | "hold" | "reject" | "unpublish", label: string) =>
     run(label, () => api(`/api/blog/review/posts/${post.id}/decision`, { method: "POST", body: JSON.stringify({ decision, note }) }));
 
   const ai = post.checks.ai;
-  const code = post.checks.code;
+  const facts = post.checks.code?.facts ?? [];
+  const missing = post.checks.code?.missing ?? [];
+  const unverified = post.checks.unverified_edits ?? [];
   const canPublish = post.status === "draft" || post.status === "held";
+  const needsNote = !post.checks_passed;
 
   return (
-    <div className="grid gap-6 min-w-0">
-      <section className={`rounded-xl border p-4 ${post.checks_passed ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/60"}`}>
-        <p className="font-semibold flex items-center gap-2 text-slate-900">
-          {post.checks_passed ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
-          {post.checks_passed ? "Checks passed" : "Checks found something to look at"}
-        </p>
-        {post.checks.error && <p className="text-sm text-red-700 mt-2">Check error: {post.checks.error}</p>}
-        {ai && (
-          <div className="mt-2 text-sm text-slate-700">
-            <p>AI check: {ai.summary}</p>
-            {ai.issues.length > 0 && (
-              <ul className="mt-2 grid gap-1">
-                {ai.issues.map((i, n) => (
-                  <li key={n} className="flex gap-2">
-                    <XCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                    <span><b>{i.claim}</b> — {i.problem}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+    <div className="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
+      {/* Left: the draft */}
+      <section className="grid gap-4 min-w-0">
+        <div className="flex items-center justify-between gap-3">
+          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[post.status]}`}>{post.status}</span>
+          <button type="button" className="text-sm font-semibold text-cyan-700" onClick={() => setEditing((e) => !e)}>
+            {editing ? "Show preview" : "Edit"}
+          </button>
+        </div>
+
+        {editing ? (
+          <div className="grid gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="post-title">Title</Label>
+              <Input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="post-description">
+                Description <span className="text-slate-400 font-normal">({description.length}/160 shown in Google)</span>
+              </Label>
+              <Textarea id="post-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={320} />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid gap-1.5">
+                <Label htmlFor="post-slug">Address</Label>
+                <div className="flex items-center gap-1 text-sm text-slate-500 min-w-0">
+                  <span className="shrink-0">/blog/</span>
+                  <Input id="post-slug" value={slug} onChange={(e) => setSlug(e.target.value)} disabled={post.status === "published"} />
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="post-tags">Tags (comma separated)</Label>
+                <Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="post-body">Article (Markdown)</Label>
+              <Textarea id="post-body" rows={24} className="font-mono text-sm" value={body} onChange={(e) => setBody(e.target.value)} />
+            </div>
+            <div className="flex gap-3">
+              <Button disabled={busy || !dirty} onClick={save}>Save edits</Button>
+              <Button variant="outline" disabled={busy} onClick={() => { setTitle(post.title); setDescription(post.description); setSlug(post.slug); setTags(post.tags.join(", ")); setBody(post.body_md); setEditing(false); }}>
+                Discard
+              </Button>
+            </div>
+            <p className="text-xs text-slate-500">New dates, amounts, forms or sections you add are flagged as unverified until checked against the source.</p>
           </div>
+        ) : (
+          <article className="border border-slate-200 rounded-xl p-6">
+            <h2 className="text-2xl font-black text-slate-900 leading-tight">{title}</h2>
+            <p className="text-slate-600 mt-2">{description}</p>
+            <div className="prose prose-slate max-w-none mt-6" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+            <p className="text-xs text-slate-500 mt-6 border-t border-slate-100 pt-4">{post.disclaimer}</p>
+          </article>
         )}
-        {code && (
-          <p className="text-sm text-slate-700 mt-2">
-            Dates, amounts and form numbers compared with the source: {code.checked} checked
-            {code.missing.length > 0 ? `, not found in the source: ${code.missing.map((m) => m.value).join(", ")}` : ", all found."}
-          </p>
-        )}
-        <p className="text-sm mt-3">
-          Source:{" "}
-          <a href={post.source_url} target="_blank" rel="noopener" className="text-cyan-700 font-semibold underline inline-flex items-center gap-1">
-            {post.source_title} <ExternalLink className="w-3.5 h-3.5" />
-          </a>{" "}
-          <span className="text-slate-500">({post.source_name})</span>
-        </p>
-        {post.review_note && <p className="text-sm text-slate-600 mt-2">Last note from {post.reviewed_by}: {post.review_note}</p>}
       </section>
 
-      <div className="grid gap-4">
-        <div className="grid gap-1.5">
-          <Label htmlFor="post-title">Title</Label>
-          <Input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+      {/* Right: source, quotes, checks and decision */}
+      <aside className="grid gap-4 xl:sticky xl:top-6 min-w-0">
+        <div className="rounded-xl border border-slate-200 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Official source</p>
+          <a href={post.source_url} target="_blank" rel="noopener" className="mt-1 text-cyan-700 font-semibold underline inline-flex items-start gap-1 break-words">
+            {post.source_title} <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0" />
+          </a>
+          <p className="text-sm text-slate-500">{post.source_name}</p>
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="post-description">Description <span className="text-slate-400 font-normal">({description.length}/160 shown in Google)</span></Label>
-          <Textarea id="post-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={320} />
-        </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="post-slug">Address</Label>
-            <div className="flex items-center gap-1 text-sm text-slate-500 min-w-0">
-              <span className="shrink-0">/blog/</span>
-              <Input id="post-slug" value={slug} onChange={(e) => setSlug(e.target.value)} disabled={post.status === "published"} />
-            </div>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="post-tags">Tags (comma separated)</Label>
-            <Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid gap-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="post-body">Article (Markdown)</Label>
-            <button type="button" className="text-sm font-semibold text-cyan-700" onClick={() => setPreview((p) => !p)}>
-              {preview ? "Edit" : "Preview"}
-            </button>
-          </div>
-          {preview ? (
-            <div className="prose prose-slate max-w-none border border-slate-200 rounded-md p-5" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-          ) : (
-            <Textarea id="post-body" rows={22} className="font-mono text-sm" value={body} onChange={(e) => setBody(e.target.value)} />
-          )}
-        </div>
-        <p className="text-xs text-slate-500">Disclaimer shown under the post: {post.disclaimer}</p>
-      </div>
 
-      <div className="grid gap-3 border-t border-slate-100 pt-5">
-        <div className="grid gap-1.5">
-          <Label htmlFor="post-note">Note (required to hold or reject)</Label>
-          <Input id="post-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Check the deadline against the IRS page" />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" disabled={busy || !dirty} onClick={save}>Save changes</Button>
-          {canPublish && (
-            <Button
-              disabled={busy || dirty}
-              title={dirty ? "Save your changes first" : undefined}
-              className="bg-emerald-600 hover:bg-emerald-700"
-              onClick={() => decide("publish", "Published")}
-            >
-              Approve and publish
-            </Button>
+        <div className={`rounded-xl border p-4 ${post.checks_passed ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/60"}`}>
+          <p className="font-semibold flex items-center gap-2 text-slate-900">
+            {post.checks_passed ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
+            {post.checks_passed ? "Every fact matches a source quote" : "Held: some facts need checking"}
+          </p>
+          {post.checks.error && <p className="text-sm text-red-700 mt-2">Check error: {post.checks.error}</p>}
+          {ai && <p className="text-sm text-slate-700 mt-2">AI check ({ai.verdict}): {ai.summary}</p>}
+          {ai && ai.issues.length > 0 && (
+            <ul className="mt-2 grid gap-1 text-sm">
+              {ai.issues.map((i, n) => (
+                <li key={n} className="flex gap-2">
+                  <XCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                  <span><b>{i.claim}</b> — {i.problem}</span>
+                </li>
+              ))}
+            </ul>
           )}
-          {post.status !== "held" && post.status !== "rejected" && (
-            <Button variant="outline" disabled={busy} onClick={() => decide(post.status === "published" ? "unpublish" : "hold", post.status === "published" ? "Unpublished" : "Held")}>
-              {post.status === "published" ? "Unpublish" : "Hold"}
-            </Button>
-          )}
-          {post.status !== "rejected" && post.status !== "published" && (
-            <Button variant="outline" disabled={busy} className="text-red-700" onClick={() => decide("reject", "Rejected")}>
-              Reject
-            </Button>
+          {unverified.length > 0 && (
+            <p className="text-sm text-amber-800 mt-2">Added in edits, not verified: {unverified.map((f) => f.value).join(", ")}</p>
           )}
         </div>
-      </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <p className="font-semibold text-slate-900">
+            Facts and source quotes <span className="text-slate-500 font-normal">({facts.length - missing.length}/{facts.length} matched)</span>
+          </p>
+          {facts.length === 0 && <p className="text-sm text-slate-500 mt-2">No dates, amounts, forms or code sections in this draft.</p>}
+          <ul className="mt-3 grid gap-3 max-h-[28rem] overflow-y-auto pr-1">
+            {facts.map((f, n) => (
+              <li key={n} className="text-sm">
+                <p className="flex items-center gap-2">
+                  {f.quote ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <XCircle className="w-4 h-4 text-red-600 shrink-0" />}
+                  <span className="text-slate-500">{KIND_LABEL[f.kind] ?? f.kind}</span>
+                  <b className="text-slate-900">{f.value}</b>
+                </p>
+                {f.quote ? (
+                  <blockquote className="mt-1 ml-6 border-l-2 border-slate-200 pl-3 text-slate-600 italic break-words">“{f.quote}”</blockquote>
+                ) : (
+                  <p className="mt-1 ml-6 text-red-700">Not found in the source. Check it before approving.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4 grid gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="post-note">
+              Note {needsNote ? "(required: confirm you checked the flagged facts)" : "(required to reject)"}
+            </Label>
+            <Input id="post-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Deadline checked against the FinCEN order" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canPublish && (
+              <Button
+                disabled={busy || dirty || limitReached || (needsNote && !note.trim())}
+                title={dirty ? "Save your edits first" : limitReached ? "Today's publishing limit is reached" : undefined}
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => decide("publish", "Approved and published")}
+              >
+                Approve
+              </Button>
+            )}
+            {!editing && post.status !== "rejected" && (
+              <Button variant="outline" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
+            )}
+            {post.status !== "rejected" && post.status !== "published" && (
+              <Button variant="outline" disabled={busy || !note.trim()} className="text-red-700" onClick={() => decide("reject", "Rejected")}>
+                Reject
+              </Button>
+            )}
+            {post.status === "draft" && (
+              <Button variant="ghost" disabled={busy || !note.trim()} onClick={() => decide("hold", "Held")}>Hold</Button>
+            )}
+            {post.status === "published" && (
+              <Button variant="outline" disabled={busy} onClick={() => decide("unpublish", "Unpublished")}>Unpublish</Button>
+            )}
+          </div>
+          {limitReached && canPublish && <p className="text-xs text-slate-500">Today's limit is reached. This draft can be approved tomorrow.</p>}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <p className="font-semibold text-slate-900">History</p>
+          <ul className="mt-2 grid gap-1.5 text-sm text-slate-600">
+            {history.map((h, n) => (
+              <li key={n}>
+                <b className="text-slate-800 capitalize">{h.action}</b> by {h.actor} · {new Date(h.at).toLocaleString()}
+                {h.note && <span className="block text-slate-500">“{h.note}”</span>}
+              </li>
+            ))}
+            {history.length === 0 && <li>No actions yet.</li>}
+          </ul>
+        </div>
+      </aside>
     </div>
   );
 }

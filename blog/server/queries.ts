@@ -1,6 +1,7 @@
 // SQL used by the blog functions. Runs as the blog_web role.
 
-import type { PostListItem, PublicPost, ReviewPost, PostStatus } from "../../shared/blog";
+import type { CheckReport, PostListItem, PublicPost, ReviewPost, PostStatus } from "../../shared/blog";
+import { extractFacts } from "../worker/facts";
 import { db, HttpError, type Env } from "./env";
 
 // The Neon driver returns timestamps as Date objects; the API and HTML expect ISO strings.
@@ -66,11 +67,27 @@ export interface PostEdit {
   tags?: string[];
 }
 
+/** Facts in the edited text that the worker never matched to a source quote. */
+function unverifiedFacts(checks: CheckReport, text: string) {
+  const verified = new Set((checks.code?.facts ?? []).filter((f) => f.quote).map((f) => `${f.kind}:${f.value}`));
+  return extractFacts(text).filter((f) => !verified.has(`${f.kind}:${f.value}`));
+}
+
+const passes = (checks: CheckReport) =>
+  checks.ai?.verdict === "pass" &&
+  (checks.ai?.issues.length ?? 0) === 0 &&
+  (checks.code?.missing.length ?? 1) === 0 &&
+  (checks.unverified_edits?.length ?? 0) === 0 &&
+  !checks.error;
+
 export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: string) {
   const current = await getForReview(env, id);
   if (current.status === "published" && edit.slug && edit.slug !== current.slug) {
     throw new HttpError(409, "A published post's address can't change. Unpublish it first.");
   }
+  // An edit can introduce a date, amount, form or section the source was never checked for.
+  const text = [edit.title ?? current.title, edit.description ?? current.description, edit.body_md ?? current.body_md].join("\n");
+  const checks: CheckReport = { ...current.checks, unverified_edits: unverifiedFacts(current.checks, text) };
   const sql = db(env);
   await sql.transaction([
     sql`update posts set
@@ -78,7 +95,9 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
           description = coalesce(${edit.description ?? null}, description),
           body_md = coalesce(${edit.body_md ?? null}, body_md),
           slug = coalesce(${edit.slug ?? null}, slug),
-          tags = coalesce(${edit.tags ?? null}::text[], tags)
+          tags = coalesce(${edit.tags ?? null}::text[], tags),
+          checks = ${JSON.stringify(checks)}::jsonb,
+          checks_passed = ${passes(checks)}
         where id = ${id}`,
     sql`insert into post_events (post_id, action, actor) values (${id}, 'edited', ${reviewer})`,
   ]);
@@ -86,6 +105,18 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
 }
 
 export type Decision = "publish" | "hold" | "reject" | "unpublish";
+
+/** Publishing limit per day (US Eastern), so the blog stays at 1-2 reviewed posts a day. */
+export const publishLimit = (env: Env) => Number(env.MAX_PUBLISH_PER_DAY ?? 2);
+
+export async function publishedToday(env: Env): Promise<number> {
+  const sql = db(env);
+  const [row] = await sql`
+    select count(*)::int as n from posts
+    where status = 'published'
+      and published_at >= (date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
+  return row.n as number;
+}
 
 export async function decide(env: Env, id: string, decision: Decision, reviewer: string, note: string | null) {
   const current = await getForReview(env, id);
@@ -95,11 +126,24 @@ export async function decide(env: Env, id: string, decision: Decision, reviewer:
   if (decision === "publish") {
     if (current.status === "published") throw new HttpError(409, "This post is already published.");
     if (current.status === "rejected") throw new HttpError(409, "Rejected posts can't be published.");
-    await sql.transaction([
+    if (!current.checks_passed && !note) {
+      throw new HttpError(400, "Some facts aren't matched to a quote from the source. Check them against the source, then add a note saying so.");
+    }
+    const limit = publishLimit(env);
+    // The lock makes the daily limit hold even if two reviewers approve at the same moment.
+    const [, updated] = await sql.transaction([
+      sql`select pg_advisory_xact_lock(4242)`,
       sql`update posts set status = 'published', reviewed_by = ${reviewer}, reviewed_at = now(),
-            review_note = ${note}, published_at = now() where id = ${id}`,
-      sql`insert into post_events (post_id, action, actor, note) values (${id}, ${event}, ${reviewer}, ${note})`,
+            review_note = ${note}, published_at = now()
+          where id = ${id}
+            and (select count(*) from posts where status = 'published'
+                   and published_at >= (date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')) < ${limit}
+          returning id`,
     ]);
+    if (!updated[0]) {
+      throw new HttpError(409, `${limit} posts are already published today. Approve this one tomorrow, or hold it.`);
+    }
+    await sql`insert into post_events (post_id, action, actor, note) values (${id}, ${event}, ${reviewer}, ${note})`;
   } else {
     if (decision === "unpublish" && current.status !== "published") {
       throw new HttpError(409, "Only published posts can be unpublished.");
@@ -112,6 +156,13 @@ export async function decide(env: Env, id: string, decision: Decision, reviewer:
     ]);
   }
   return getForReview(env, id);
+}
+
+export async function postHistory(env: Env, id: string) {
+  const sql = db(env);
+  return isoDates<{ action: string; actor: string; note: string | null; at: string }>(
+    await sql`select action, actor, note, at from post_events where post_id = ${id} order by at desc limit 20`,
+  );
 }
 
 export async function lastRuns(env: Env) {

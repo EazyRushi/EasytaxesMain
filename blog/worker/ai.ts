@@ -80,7 +80,9 @@ export async function scoreItems(candidates: Candidate[]): Promise<ItemScore[]> 
       "ownership (BOI) reporting, rules for foreign-owned US entities, payroll and self-employment limits, and significant tax bills. " +
       "Score 3 for items useful to a meaningful group of them (for example individual credits, state tax deadlines, India tax changes for NRIs). " +
       "Score 1-2 for personnel news, events, enforcement statistics, scam alerts without a rule change, internal agency matters, " +
-      "and rules for narrow industries these readers rarely belong to. Rate every item.",
+      "and rules for narrow industries these readers rarely belong to. " +
+      "Several items often cover the same announcement (an IRS news release, the Treasury press release and the Federal Register rule). " +
+      "Score only the most complete version of each story normally, give every other version score 1, and say which id it duplicates. Rate every item.",
     user: `New items:\n${list}\n\nReturn a score and reason for every id.`,
   });
   const valid = new Set(candidates.map((c) => c.id));

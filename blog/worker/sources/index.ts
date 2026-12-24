@@ -75,7 +75,8 @@ const irsNewsroom: SourceAdapter = {
       await new Promise((r) => setTimeout(r, 1500)); // IRS rate-limits bursts
     }
     const seen = new Set<string>();
-    return items.filter((i) => !seen.has(i.url) && seen.add(i.url));
+    // The listing pages also link to their own archive pages, which aren't news.
+    return items.filter((i) => !/\barchive\b/i.test(i.title) && !seen.has(i.url) && seen.add(i.url));
   },
   fullText: (item) => fetchArticleText(item.url, "field--name-body"),
 };

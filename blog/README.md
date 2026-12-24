@@ -19,7 +19,11 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 | The worker can create drafts but can't publish | `blog/db/roles.sql`: `blog_worker` may only insert rows with status `draft`/`held` (row-level security), has no update/delete on posts |
 | A published post always records who approved it and when | `published_has_review` check constraint in `schema.sql` |
 | Only listed reviewers can approve | `blog/server/auth.ts` verifies the Neon Auth JWT and checks `REVIEWER_EMAILS` |
-| Every post keeps its source, check results, reviewer and time | `posts` columns + append-only `post_events` |
+| Every post keeps its source, check results, reviewer and time | `posts` columns + append-only `post_events` (shown as History on the approval screen) |
+| Every date, amount, percentage, form number, code section and IRS citation matches a quoted source line, or the draft is held | `blog/worker/facts.ts` stores each fact with its source sentence; edits that add unverified facts are flagged; publishing a held draft needs a reviewer note |
+| 5 suggestions a day, 1-2 published | Worker drafts up to `MAX_POSTS_PER_RUN` (5); the API refuses a 3rd publish per US Eastern day (`MAX_PUBLISH_PER_DAY`, default 2) |
+| Sitemap updates on publish; AI search crawlers allowed | `functions/sitemap.xml.ts` lists pages + published posts live; robots.txt names OAI-SearchBot and Claude-SearchBot |
+| No automated backlinks | The worker only writes drafts on eazytaxes.com; it never posts or links anywhere else |
 | Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
 | A failed run publishes nothing and sends an alert | `run.ts` records the failure in `runs` and emails reviewers |
 | Keys never live in code | GitHub Actions secrets and Cloudflare Pages environment variables only |
@@ -50,13 +54,14 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 pnpm blog:test                  # fact-check unit tests
 pnpm blog:worker --dry-run      # list new items from all sources; no AI calls, no writes
 pnpm tsx blog/worker/check-sources.ts   # test every source reader, including full-text fetch
+BLOG_DB_URL=... pnpm tsx blog/worker/requote.ts [--write]   # re-run the quote check on existing drafts
 BLOG_DB_URL_WORKER=... ANTHROPIC_API_KEY=... pnpm blog:worker
 ```
 
 ## Costs
 
-Each drafted post makes two Claude calls (write + check) plus one selection call per run. With the default
-`MAX_POSTS_PER_RUN=3` this is typically well under $1 per post. The blog fits Neon's free plan and GitHub
+Each drafted post makes two Claude calls (write + check) plus one scoring call per run. With the default
+`MAX_POSTS_PER_RUN=5` this is typically well under $1 per post. The blog fits Neon's free plan and GitHub
 Actions' free minutes. Move to a paid Neon plan before client data joins this project: the free plan keeps
 only 6 hours of restore history.
 

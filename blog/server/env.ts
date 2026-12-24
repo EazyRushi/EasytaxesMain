@@ -9,6 +9,8 @@ export interface Env {
   NEON_AUTH_URL: string;
   /** Comma-separated emails allowed to use the approval screen. */
   REVIEWER_EMAILS: string;
+  /** Optional: most posts that may be published per day (default 2). */
+  MAX_PUBLISH_PER_DAY?: string;
   ASSETS: { fetch: (input: Request | string | URL) => Promise<Response> };
 }
 

@@ -118,7 +118,7 @@ export async function prerender() {
   // Only these paths run Cloudflare functions; everything else is served straight from static files.
   await writeFile(
     path.join(OUT, "_routes.json"),
-    JSON.stringify({ version: 1, include: ["/api/*", "/blog", "/blog/*", "/blog-sitemap.xml"], exclude: [] }, null, 2) + "\n",
+    JSON.stringify({ version: 1, include: ["/api/*", "/blog", "/blog/*", "/sitemap.xml"], exclude: [] }, null, 2) + "\n",
   );
 
   await writeFile(
@@ -126,27 +126,20 @@ export async function prerender() {
     ["/assets/*", "  Cache-Control: public, max-age=31536000, immutable", ""].join("\n"),
   );
 
-  // 5. Sitemap and robots.
-  const today = new Date().toISOString().slice(0, 10);
-  const urls = PUBLIC_PAGES.map(
-    (p: any) =>
-      `  <url><loc>${canonicalUrl(p.path)}</loc><lastmod>${today}</lastmod><changefreq>${p.changefreq ?? "monthly"}</changefreq><priority>${(p.priority ?? 0.5).toFixed(1)}</priority></url>`,
-  );
-  await writeFile(
-    path.join(OUT, "sitemap.xml"),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`,
-  );
-
-  // The admin route stays out of robots.txt so the file doesn't advertise it; the shell's noindex covers it.
+  // 5. robots.txt. The sitemap itself is generated live by functions/sitemap.xml.ts so new
+  // articles appear as soon as they're approved. AI search crawlers are named explicitly; a named
+  // group replaces the "*" group for that bot, so it repeats the same Disallow lines.
+  // The admin and review routes stay out of robots.txt so the file doesn't advertise them.
   const disallow = APP_ROUTES.filter((r: string) => r !== "/EazytaxesAdmin" && r !== "/blog-review").map(
     (r: string) => `Disallow: ${r.replace("/*", "/")}`,
   );
+  const group = (agent: string) => [`User-agent: ${agent}`, "Allow: /", ...disallow, "Disallow: /blog-shell", ""];
   await writeFile(
     path.join(OUT, "robots.txt"),
-    ["User-agent: *", "Allow: /", ...disallow, "Disallow: /blog-shell", "", `Sitemap: ${SITE_URL}/sitemap.xml`, `Sitemap: ${SITE_URL}/blog-sitemap.xml`, ""].join("\n"),
+    [...group("*"), ...group("OAI-SearchBot"), ...group("Claude-SearchBot"), `Sitemap: ${SITE_URL}/sitemap.xml`, ""].join("\n"),
   );
 
-  console.log(`prerender done: ${PUBLIC_PAGES.length} pages, app shell, 404, sitemap, robots`);
+  console.log(`prerender done: ${PUBLIC_PAGES.length} pages, app shell, 404, robots`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

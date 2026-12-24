@@ -1,6 +1,6 @@
 import { handle, json, HttpError, type PagesContext } from "../../../../../../blog/server/env";
 import { requireReviewer } from "../../../../../../blog/server/auth";
-import { editPost, getForReview, type PostEdit } from "../../../../../../blog/server/queries";
+import { editPost, getForReview, postHistory, type PostEdit } from "../../../../../../blog/server/queries";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -10,7 +10,7 @@ export const onRequestGet = ({ request, env, params }: PagesContext<"id">) =>
   handle(async () => {
     await requireReviewer(request, env);
     if (!UUID.test(params.id)) throw new HttpError(404, "Post not found.");
-    return json({ post: await getForReview(env, params.id) });
+    return json({ post: await getForReview(env, params.id), history: await postHistory(env, params.id) });
   });
 
 // PATCH /api/blog/review/posts/:id  { title?, description?, body_md?, slug?, tags? }

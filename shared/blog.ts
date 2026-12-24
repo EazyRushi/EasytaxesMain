@@ -2,6 +2,8 @@
 
 import { Marked, type Tokens } from "marked";
 
+export type FactKind = "date" | "amount" | "form" | "percent" | "section" | "citation";
+
 export type PostStatus = "draft" | "held" | "published" | "rejected";
 
 export interface PublicPost {
@@ -44,7 +46,14 @@ export interface ReviewPost extends Omit<PublicPost, "published_at"> {
 /** What the worker records about how a draft was checked. Shown on the approval screen. */
 export interface CheckReport {
   ai?: { verdict: "pass" | "fail"; issues: { claim: string; problem: string }[]; summary: string };
-  code?: { checked: number; missing: { kind: "date" | "amount" | "form" | "percent"; value: string }[] };
+  code?: {
+    checked: number;
+    missing: { kind: FactKind; value: string }[];
+    /** Every fact in the draft with the source sentence it matched (null = no match, draft held). */
+    facts?: { kind: FactKind; value: string; quote: string | null }[];
+  };
+  /** Facts a reviewer added while editing that aren't in the verified list. */
+  unverified_edits?: { kind: FactKind; value: string }[];
   error?: string;
 }
 
