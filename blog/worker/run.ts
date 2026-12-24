@@ -53,7 +53,7 @@ async function main() {
   const sql = neon(dbUrl);
 
   const [run] = await sql`insert into runs default values returning id`;
-  const runId = run.id as number;
+  const runId = Number(run.id);
   let itemsFound = 0;
   const drafts: { title: string; held: boolean }[] = [];
 
@@ -76,7 +76,8 @@ async function main() {
     const waiting = await sql`select id, url from source_items where status = 'new' order by fetched_at desc limit 60`;
     const fresh = waiting
       .filter((r) => adapters.has(r.url as string))
-      .map((r) => ({ id: r.id as number, ...adapters.get(r.url as string)! }));
+      // bigint ids arrive from the driver as strings; the model answers with numbers.
+      .map((r) => ({ id: Number(r.id), ...adapters.get(r.url as string)! }));
     itemsFound = fresh.length;
     console.log(`${itemsFound} items to consider`);
     if (fresh.length === 0) {
@@ -93,6 +94,8 @@ async function main() {
       summary: item.summary,
     }));
     const scores = await scoreItems(candidates);
+    console.log(`scored ${scores.length} of ${candidates.length} items`);
+    if (scores.length === 0) throw new Error("Claude's scores didn't match any item id; nothing was drafted");
     const ranked = [...scores].sort((a, b) => b.score - a.score);
     const picks = ranked.filter((s) => s.score >= MIN_SCORE).slice(0, MAX_POSTS);
     const pickedIds = new Set(picks.map((p) => p.id));
