@@ -3,6 +3,15 @@
 import type { PostListItem, PublicPost, ReviewPost, PostStatus } from "../../shared/blog";
 import { db, HttpError, type Env } from "./env";
 
+// The Neon driver returns timestamps as Date objects; the API and HTML expect ISO strings.
+function isoDates<T>(rows: Record<string, unknown>[]): T[] {
+  return rows.map((row) => {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) out[k] = v instanceof Date ? v.toISOString() : v;
+    return out as T;
+  });
+}
+
 export async function listPublished(env: Env, limit = 20, before?: string): Promise<PostListItem[]> {
   const sql = db(env);
   const rows = await sql`
@@ -11,7 +20,7 @@ export async function listPublished(env: Env, limit = 20, before?: string): Prom
     where p.status = 'published' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
     order by p.published_at desc
     limit ${Math.min(Math.max(limit, 1), 50)}`;
-  return rows as PostListItem[];
+  return isoDates<PostListItem>(rows);
 }
 
 export async function getPublished(env: Env, slug: string): Promise<PublicPost | null> {
@@ -21,7 +30,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
            s.name as source_name, p.disclaimer, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.status = 'published'`;
-  return (rows[0] as PublicPost) ?? null;
+  return isoDates<PublicPost>(rows)[0] ?? null;
 }
 
 const REVIEW_COLUMNS = `
@@ -36,7 +45,7 @@ export async function listForReview(env: Env, statuses: PostStatus[]): Promise<R
      where p.status = any($1) order by p.created_at desc limit 100`,
     [statuses],
   );
-  return rows as ReviewPost[];
+  return isoDates<ReviewPost>(rows);
 }
 
 export async function getForReview(env: Env, id: string): Promise<ReviewPost> {
@@ -46,7 +55,7 @@ export async function getForReview(env: Env, id: string): Promise<ReviewPost> {
     [id],
   );
   if (!rows[0]) throw new HttpError(404, "Post not found.");
-  return rows[0] as ReviewPost;
+  return isoDates<ReviewPost>(rows)[0];
 }
 
 export interface PostEdit {
@@ -107,6 +116,8 @@ export async function decide(env: Env, id: string, decision: Decision, reviewer:
 
 export async function lastRuns(env: Env) {
   const sql = db(env);
-  return sql`select id, started_at, finished_at, status, items_found, drafts_created, held, error
-             from runs order by started_at desc limit 5`;
+  return isoDates(
+    await sql`select id, started_at, finished_at, status, items_found, drafts_created, held, error
+              from runs order by started_at desc limit 5`,
+  );
 }

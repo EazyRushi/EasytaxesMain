@@ -55,3 +55,4 @@ temp/
 # Broken Submodules
 Eazytaxem.com-new_Design/
 .wrangler/
+.dev.vars

@@ -1,6 +1,9 @@
 -- Permissions for the two logins that use the blog database.
--- Create the roles first (Neon console or `neonctl roles create --name blog_worker` / `--name blog_web`),
--- then apply as the database owner:  psql "$BLOG_DB_OWNER_URL" -f blog/db/roles.sql
+-- Create the roles in SQL as the database owner, NOT in the Neon console or `neonctl roles create`:
+-- those add the role to neon_superuser with BYPASSRLS/CREATEROLE, which defeats the rules below.
+--   create role blog_worker login password '<strong random>' nobypassrls nocreaterole nocreatedb noinherit;
+--   create role blog_web    login password '<strong random>' nobypassrls nocreaterole nocreatedb noinherit;
+-- Then apply as the database owner:  psql "$BLOG_DB_OWNER_URL" -f blog/db/roles.sql
 --
 -- blog_worker  GitHub Actions worker. Can read sources, record items and runs, and create drafts.
 --              It cannot publish, edit existing posts, or delete anything.

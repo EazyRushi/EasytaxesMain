@@ -38,3 +38,31 @@ export async function signOut() {
   const client = await authClient();
   await client.signOut();
 }
+
+/** Creates a reviewer account. Neon Auth emails a one-time code that must be entered before sign-in works. */
+export async function signUpWithEmail(name: string, email: string, password: string) {
+  const client = await authClient();
+  const { error } = await client.signUp.email({ name, email, password });
+  if (error) throw new Error(error.message ?? "Couldn't create the account.");
+}
+
+// Neon Auth ships Better Auth's email-OTP plugin, but its types don't come through @neon/neon-js.
+type ApiResult = Promise<{ error: { message?: string } | null }>;
+interface EmailOtpApi {
+  emailOtp: {
+    verifyEmail(args: { email: string; otp: string }): ApiResult;
+    sendVerificationOtp(args: { email: string; type: "email-verification" }): ApiResult;
+  };
+}
+
+export async function verifyEmailCode(email: string, otp: string) {
+  const client = (await authClient()) as unknown as EmailOtpApi;
+  const { error } = await client.emailOtp.verifyEmail({ email, otp });
+  if (error) throw new Error(error.message ?? "That code didn't work. Check it or request a new one.");
+}
+
+export async function resendEmailCode(email: string) {
+  const client = (await authClient()) as unknown as EmailOtpApi;
+  const { error } = await client.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
+  if (error) throw new Error(error.message ?? "Couldn't send a new code.");
+}

@@ -8,7 +8,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { getJson } from "@/lib/blog-api";
-import { authConfigured, getToken, signInWithEmail, signInWithGoogle, signOut } from "@/lib/reviewer-auth";
+import {
+  authConfigured,
+  getToken,
+  resendEmailCode,
+  signInWithEmail,
+  signInWithGoogle,
+  signOut,
+  signUpWithEmail,
+  verifyEmailCode,
+} from "@/lib/reviewer-auth";
 import { formatDate, renderMarkdown, type PostStatus, type ReviewPost } from "@shared/blog";
 
 type Tab = "waiting" | "published" | "rejected";
@@ -204,9 +213,13 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
 }
 
 function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [mode, setMode] = useState<"sign-in" | "sign-up" | "verify">("sign-in");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (!authConfigured()) {
@@ -218,13 +231,12 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     );
   }
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const attempt = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
+    setInfo("");
     try {
-      await signInWithEmail(email, password);
-      onSignedIn();
+      await fn();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -232,25 +244,111 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     }
   };
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === "sign-up") {
+      return attempt(async () => {
+        await signUpWithEmail(name, email, password);
+        setMode("verify");
+        setInfo(`We emailed a code to ${email}. Enter it below to confirm your address.`);
+      });
+    }
+    if (mode === "verify") {
+      return attempt(async () => {
+        await verifyEmailCode(email, code.trim());
+        await signInWithEmail(email, password);
+        onSignedIn();
+      });
+    }
+    return attempt(async () => {
+      try {
+        await signInWithEmail(email, password);
+        onSignedIn();
+      } catch (err) {
+        // Unverified accounts get a fresh code by email on sign-in.
+        if (/verif/i.test((err as Error).message)) {
+          setMode("verify");
+          setInfo(`Confirm your email first. We sent a code to ${email}.`);
+          return;
+        }
+        throw err;
+      }
+    });
+  };
+
+  const heading = { "sign-in": "Sign in to review posts", "sign-up": "Create a reviewer account", verify: "Check your email" }[mode];
+
   return (
     <form onSubmit={submit} className="max-w-sm grid gap-4">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Sign in to review posts</h1>
-        <p className="text-slate-600 mt-1 text-sm">Only people on the reviewer list can open drafts.</p>
+        <h1 className="text-2xl font-black text-slate-900">{heading}</h1>
+        <p className="text-slate-600 mt-1 text-sm">
+          {mode === "verify" ? info : "Only people on the reviewer list can open drafts."}
+        </p>
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="review-email">Email</Label>
-        <Input id="review-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="review-password">Password</Label>
-        <Input id="review-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </div>
+      {mode === "sign-up" && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="review-name">Name</Label>
+          <Input id="review-name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+      )}
+      {mode !== "verify" && (
+        <>
+          <div className="grid gap-1.5">
+            <Label htmlFor="review-email">Email</Label>
+            <Input id="review-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="review-password">Password</Label>
+            <Input
+              id="review-password"
+              type="password"
+              autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+              minLength={mode === "sign-up" ? 10 : undefined}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+        </>
+      )}
+      {mode === "verify" && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="review-code">Code from the email</Label>
+          <Input id="review-code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+        </div>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
-      <Button type="button" variant="outline" onClick={() => signInWithGoogle().catch((e) => setError(e.message))}>
-        Sign in with Google
+      {info && mode !== "verify" && <p className="text-sm text-slate-600">{info}</p>}
+      <Button type="submit" disabled={busy}>
+        {busy ? "Please wait…" : mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Confirm and sign in"}
       </Button>
+      {mode === "sign-in" && (
+        <Button type="button" variant="outline" onClick={() => signInWithGoogle().catch((e) => setError(e.message))}>
+          Sign in with Google
+        </Button>
+      )}
+      <p className="text-sm text-slate-600">
+        {mode === "sign-in" && (
+          <button type="button" className="font-semibold text-cyan-700" onClick={() => setMode("sign-up")}>
+            First time? Create an account
+          </button>
+        )}
+        {mode === "sign-up" && (
+          <button type="button" className="font-semibold text-cyan-700" onClick={() => setMode("sign-in")}>
+            Already have an account? Sign in
+          </button>
+        )}
+        {mode === "verify" && (
+          <button
+            type="button"
+            className="font-semibold text-cyan-700"
+            onClick={() => attempt(async () => { await resendEmailCode(email); setInfo(`We sent a new code to ${email}.`); })}
+          >
+            Send a new code
+          </button>
+        )}
+      </p>
     </form>
   );
 }

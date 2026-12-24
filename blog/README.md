@@ -29,8 +29,9 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 1. **Neon project.** Create a new project (for example `eazytaxes-blog`). Keep it separate from client data.
 2. **Schema.** With the owner connection string:
    `psql "$OWNER_URL" -f blog/db/schema.sql`
-3. **Roles.** Create `blog_worker` and `blog_web` (Neon console → Roles, or `neonctl roles create --name blog_worker`),
-   then `psql "$OWNER_URL" -f blog/db/roles.sql`. Copy each role's connection string (pooled).
+3. **Roles.** Create `blog_worker` and `blog_web` **in SQL** with the statements at the top of `blog/db/roles.sql`
+   (roles made in the Neon console or with `neonctl roles create` join `neon_superuser` and can bypass row-level
+   security), then `psql "$OWNER_URL" -f blog/db/roles.sql`.
 4. **Neon Auth.** Enable Auth on the project. Create an account for each reviewer, then **turn off open sign-up**
    (or require email verification) so nobody else can register a reviewer's address. Enable Google sign-in if wanted.
 5. **Cloudflare Pages** → Settings → Environment variables (Production):
