@@ -21,7 +21,8 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 | Only listed reviewers can approve | `blog/server/auth.ts` verifies the Neon Auth JWT and checks `REVIEWER_EMAILS` |
 | Every post keeps its source, check results, reviewer and time | `posts` columns + append-only `post_events` (shown as History on the approval screen) |
 | Every date, amount, percentage, form number, code section and IRS citation matches a quoted source line, or the draft is held | `blog/worker/facts.ts` stores each fact with its source sentence; edits that add unverified facts are flagged; publishing a held draft needs a reviewer note |
-| 5 suggestions a day, 1-2 published | Worker drafts up to `MAX_POSTS_PER_RUN` (5); the API refuses a 3rd publish per US Eastern day (`MAX_PUBLISH_PER_DAY`, default 2) |
+| 8 drafts a day, up to 5 published | Worker drafts up to `MAX_POSTS_PER_RUN` (8): news first, then evergreen topics; the API refuses a 6th publish per US Eastern day (`MAX_PUBLISH_PER_DAY`, default 5) |
+| Not only news: terms, problems, solutions, comparisons | `topics` table (migration 002), seeded from `blog/topics/seed.ts`; reviewers add or retire topics on the Topics tab; every topic is written only from 1-3 official pages, with the same quoted-fact checks |
 | Sitemap updates on publish; AI search crawlers allowed | `functions/sitemap.xml.ts` lists pages + published posts live; robots.txt names OAI-SearchBot and Claude-SearchBot |
 | No automated backlinks | The worker only writes drafts on eazytaxes.com; it never posts or links anywhere else |
 | Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
@@ -46,7 +47,9 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 6. **GitHub** → repository Settings → Secrets and variables → Actions:
    - Secrets: `BLOG_DB_URL_WORKER`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `REVIEWER_EMAILS`, optional `CONGRESS_API_KEY` (free from api.data.gov)
    - Variables (optional): `ALERT_FROM` (a sender on a domain verified in Resend), `MAX_POSTS_PER_RUN`
-7. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
+7. **Evergreen topics.** `psql "$OWNER_URL" -f blog/db/migrations/002_evergreen_topics.sql`, then
+   `BLOG_DB_URL=<blog_web url> pnpm tsx blog/topics/seed.ts --write` (checks every source URL first).
+8. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
 
 ## Running locally
 
@@ -61,7 +64,7 @@ BLOG_DB_URL_WORKER=... ANTHROPIC_API_KEY=... pnpm blog:worker
 ## Costs
 
 Each drafted post makes two Claude calls (write + check) plus one scoring call per run. With the default
-`MAX_POSTS_PER_RUN=5` this is typically well under $1 per post. The blog fits Neon's free plan and GitHub
+`MAX_POSTS_PER_RUN=8` this is roughly $1 per draft, about $8 a day. The blog fits Neon's free plan and GitHub
 Actions' free minutes. Move to a paid Neon plan before client data joins this project: the free plan keeps
 only 6 hours of restore history.
 

@@ -25,6 +25,11 @@ const header = `<header class="border-b border-slate-100"><div class="${BLOG_CLA
 <a href="/" class="font-bold text-lg">eazytaxes Inc.</a>
 <nav class="flex gap-5 text-sm font-semibold"><a href="/blog">Blog</a><a href="/resources">Resources</a><a href="/contact">Contact</a></nav></div></header>`;
 
+/** The article's official sources; older posts only have the single source_url. */
+export function postSources(post: Pick<PublicPost, "sources" | "source_url" | "source_title">) {
+  return post.sources?.length ? post.sources : [{ title: post.source_title, url: post.source_url }];
+}
+
 export function articleHtml(post: PublicPost): string {
   const c = BLOG_CLASSES;
   return `<div class="${c.page}">${header}
@@ -35,8 +40,10 @@ export function articleHtml(post: PublicPost): string {
 <h1 class="${c.title} mt-3">${esc(post.title)}</h1>
 <p class="${c.meta} mt-4">Published <time datetime="${esc(post.published_at)}">${formatDate(post.published_at)}</time> · Eazytaxes editorial team</p>
 <div class="${c.prose} mt-10">${renderMarkdown(post.body_md)}</div>
-<aside class="${c.sourceBox} mt-12"><p class="font-semibold">Official source</p>
-<p class="mt-1"><a href="${esc(post.source_url)}" rel="noopener" class="text-[#2a9fb0] font-semibold underline">${esc(post.source_title)}</a> · ${esc(post.source_name)}</p>
+<aside class="${c.sourceBox} mt-12"><p class="font-semibold">${postSources(post).length > 1 ? "Official sources" : "Official source"}</p>
+<ul class="mt-1 grid gap-1">${postSources(post)
+    .map((src) => `<li><a href="${esc(src.url)}" rel="noopener" class="text-[#2a9fb0] font-semibold underline">${esc(src.title)}</a></li>`)
+    .join("")}</ul><p class="text-sm text-slate-500 mt-1">${esc(post.source_name)}</p>
 <p class="${c.disclaimer} mt-4">${esc(post.disclaimer)}</p></aside>
 <div class="mt-12 text-center"><p class="text-lg font-bold">Have a question about how this affects you?</p>
 <a href="/contact" class="${c.cta} mt-4">Book a consultation</a></div>

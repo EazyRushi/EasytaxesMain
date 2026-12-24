@@ -7,7 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/not-found";
 import { fetchPost } from "@/lib/blog-api";
-import { BLOG_CLASSES } from "@/lib/blog-html";
+import { BLOG_CLASSES, postSources } from "@/lib/blog-html";
 import { formatDate, renderMarkdown } from "@shared/blog";
 
 export default function BlogPost() {
@@ -49,13 +49,17 @@ export default function BlogPost() {
             <div className={`${BLOG_CLASSES.prose} mt-10`} dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body_md) }} />
 
             <aside className={`${BLOG_CLASSES.sourceBox} mt-12`}>
-              <p className="font-semibold text-slate-900">Official source</p>
-              <p className="mt-1">
-                <a href={post.source_url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-cyan-700 font-semibold underline underline-offset-2">
-                  {post.source_title} <ExternalLink className="w-4 h-4" />
-                </a>{" "}
-                <span className="text-slate-500">· {post.source_name}</span>
-              </p>
+              <p className="font-semibold text-slate-900">{postSources(post).length > 1 ? "Official sources" : "Official source"}</p>
+              <ul className="mt-1 grid gap-1">
+                {postSources(post).map((src) => (
+                  <li key={src.url}>
+                    <a href={src.url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-cyan-700 font-semibold underline underline-offset-2">
+                      {src.title} <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-slate-500 mt-1">{post.source_name}</p>
               <p className={`${BLOG_CLASSES.disclaimer} mt-4`}>{post.disclaimer}</p>
             </aside>
 

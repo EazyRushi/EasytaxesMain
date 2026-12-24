@@ -1,6 +1,6 @@
 // SQL used by the blog functions. Runs as the blog_web role.
 
-import type { CheckReport, PostListItem, PublicPost, ReviewPost, PostStatus } from "../../shared/blog";
+import type { CheckReport, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
 import { extractFacts } from "../worker/facts";
 import { db, HttpError, type Env } from "./env";
 
@@ -28,7 +28,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
   const sql = db(env);
   const rows = await sql`
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title,
-           s.name as source_name, p.disclaimer, p.published_at, p.updated_at
+           s.name as source_name, p.disclaimer, p.sources, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.status = 'published'`;
   return isoDates<PublicPost>(rows)[0] ?? null;
@@ -36,7 +36,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
 
 const REVIEW_COLUMNS = `
   p.id, p.slug, p.title, p.description, p.body_md, p.tags, p.status, p.source_key, p.source_url,
-  p.source_title, s.name as source_name, p.disclaimer, p.checks, p.checks_passed, p.model,
+  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.topic_id, p.checks, p.checks_passed, p.model,
   p.created_at, p.updated_at, p.reviewed_by, p.reviewed_at, p.review_note, p.published_at`;
 
 export async function listForReview(env: Env, statuses: PostStatus[]): Promise<ReviewPost[]> {
@@ -106,8 +106,8 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
 
 export type Decision = "publish" | "hold" | "reject" | "unpublish";
 
-/** Publishing limit per day (US Eastern), so the blog stays at 1-2 reviewed posts a day. */
-export const publishLimit = (env: Env) => Number(env.MAX_PUBLISH_PER_DAY ?? 2);
+/** Publishing limit per day (US Eastern): up to 5 reviewed posts a day. */
+export const publishLimit = (env: Env) => Number(env.MAX_PUBLISH_PER_DAY ?? 5);
 
 export async function publishedToday(env: Env): Promise<number> {
   const sql = db(env);
@@ -171,4 +171,29 @@ export async function lastRuns(env: Env) {
     await sql`select id, started_at, finished_at, status, items_found, drafts_created, held, error
               from runs order by started_at desc limit 5`,
   );
+}
+
+// Evergreen topic queue ------------------------------------------------------------------------
+
+export async function listTopics(env: Env) {
+  const sql = db(env);
+  return isoDates<Topic>(
+    await sql`select id::int as id, kind, title, angle, source_key, source_urls, priority, status, note, created_by, created_at, used_at
+              from topics order by (status = 'queued') desc, priority desc, created_at limit 300`,
+  );
+}
+
+export async function addTopic(env: Env, t: Pick<Topic, "kind" | "title" | "angle" | "source_key" | "source_urls" | "priority">, reviewer: string) {
+  const sql = db(env);
+  const rows = await sql`insert into topics (kind, title, angle, source_key, source_urls, priority, created_by)
+    values (${t.kind}, ${t.title}, ${t.angle}, ${t.source_key}, ${t.source_urls}, ${t.priority}, ${reviewer})
+    on conflict (title) do nothing returning id`;
+  if (!rows[0]) throw new HttpError(409, "A topic with that title already exists.");
+  return listTopics(env);
+}
+
+export async function setTopicStatus(env: Env, id: number, status: "queued" | "retired", priority?: number) {
+  const sql = db(env);
+  await sql`update topics set status = ${status}, priority = coalesce(${priority ?? null}::int, priority) where id = ${id}`;
+  return listTopics(env);
 }

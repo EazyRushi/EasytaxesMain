@@ -16,8 +16,26 @@ export interface PublicPost {
   source_title: string;
   source_name: string;
   disclaimer: string;
+  /** All official pages the article is based on (evergreen articles can cite several). */
+  sources: { title: string; url: string }[];
   published_at: string;
   updated_at: string;
+}
+
+export type TopicKind = "term" | "problem" | "solution" | "comparison";
+export interface Topic {
+  id: number;
+  kind: TopicKind;
+  title: string;
+  angle: string | null;
+  source_key: string;
+  source_urls: string[];
+  priority: number;
+  status: "queued" | "drafted" | "failed" | "retired";
+  note: string | null;
+  created_by: string;
+  created_at: string;
+  used_at: string | null;
 }
 
 export interface PostListItem {
@@ -31,6 +49,7 @@ export interface PostListItem {
 
 export interface ReviewPost extends Omit<PublicPost, "published_at"> {
   id: string;
+  topic_id: number | null;
   status: PostStatus;
   source_key: string;
   checks: CheckReport;

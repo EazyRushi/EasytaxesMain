@@ -89,6 +89,21 @@ export function parseDate(s: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** Page title and main text, for evergreen sources cited by name on the article. */
+export async function fetchPage(url: string, contentClass?: string): Promise<{ title: string; text: string }> {
+  if (/\.pdf($|\?)/i.test(url)) {
+    const text = clip(await fetchPdfText(url));
+    const form = url.match(/\/f(\w+)\.pdf/i)?.[1];
+    return { title: form ? `Form ${form.toUpperCase()} (PDF)` : "IRS document (PDF)", text };
+  }
+  const raw = await fetchText(url);
+  const title = decodeEntities(raw.match(/<title>([^<]*)<\/title>/i)?.[1] ?? url)
+    .replace(/\s*\|\s*(Internal Revenue Service|LII.*|FinCEN.*|FTB.*)$/i, "")
+    .trim();
+  const section = contentClass ? sectionByClass(raw, contentClass) : null;
+  return { title, text: clip(htmlToText(section ?? raw), 40000) };
+}
+
 /** Full text of one item page, trimmed to a size the model handles comfortably. */
 export async function fetchArticleText(url: string, contentClass?: string): Promise<string> {
   if (/\.pdf($|\?)/i.test(url)) return clip(await fetchPdfText(url));

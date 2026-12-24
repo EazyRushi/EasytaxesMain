@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { getJson } from "@/lib/blog-api";
+import { postSources } from "@/lib/blog-html";
 import {
   authConfigured,
   getToken,
@@ -18,10 +19,11 @@ import {
   signUpWithEmail,
   verifyEmailCode,
 } from "@/lib/reviewer-auth";
-import { formatDate, renderMarkdown, type PostStatus, type ReviewPost } from "@shared/blog";
+import { formatDate, renderMarkdown, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
 
-type Tab = "waiting" | "published" | "rejected";
-const TAB_STATUSES: Record<Tab, PostStatus[]> = {
+type PostTab = "waiting" | "published" | "rejected";
+type Tab = PostTab | "topics";
+const TAB_STATUSES: Record<PostTab, PostStatus[]> = {
   waiting: ["draft", "held"],
   published: ["published"],
   rejected: ["rejected"],
@@ -86,6 +88,7 @@ export default function BlogReview() {
   }, [checkAccess]);
 
   const loadPosts = useCallback(async () => {
+    if (tab === "topics") return;
     const { posts } = await api<{ posts: ReviewPost[] }>(`/api/blog/review/posts?status=${TAB_STATUSES[tab].join(",")}`);
     setPosts(posts);
     setSelectedId((id) => (id && posts.some((p) => p.id === id) ? id : posts[0]?.id ?? null));
@@ -100,10 +103,10 @@ export default function BlogReview() {
   const onUpdated = (post: ReviewPost) => {
     if (post.status === "published") setQuota((q) => ({ ...q, used: q.used + 1 }));
     setPosts((list) => {
-      const stillInTab = TAB_STATUSES[tab].includes(post.status);
+      const stillInTab = tab !== "topics" && TAB_STATUSES[tab].includes(post.status);
       return stillInTab ? list.map((p) => (p.id === post.id ? post : p)) : list.filter((p) => p.id !== post.id);
     });
-    if (!TAB_STATUSES[tab].includes(post.status)) setSelectedId(null);
+    if (tab === "topics" || !TAB_STATUSES[tab].includes(post.status)) setSelectedId(null);
   };
 
   if (phase === "loading") return <Shell><p className="text-slate-500">Checking your sign-in…</p></Shell>;
@@ -147,7 +150,7 @@ export default function BlogReview() {
       )}
 
       <div className="flex gap-2 mb-5" role="tablist">
-        {(["waiting", "published", "rejected"] as Tab[]).map((t) => (
+        {(["waiting", "published", "rejected", "topics"] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
@@ -157,15 +160,19 @@ export default function BlogReview() {
               tab === t ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            {t === "waiting" ? "Waiting for review" : t === "published" ? "Published" : "Rejected"}
+            {{ waiting: "Waiting for review", published: "Published", rejected: "Rejected", topics: "Topics" }[t]}
           </button>
         ))}
       </div>
 
       <p className="text-sm text-slate-600 mb-5">
-        Published today: <b>{quota.used} of {quota.limit}</b>. The worker suggests up to 5 drafts a day; publish only the best 1–2.
+        Published today: <b>{quota.used} of {quota.limit}</b>. The worker writes up to 8 drafts a day, news first and then evergreen
+        topics from the Topics list; approve the best, up to {quota.limit} a day.
       </p>
 
+      {tab === "topics" ? (
+        <TopicsPanel />
+      ) : (
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
         <ul className="grid gap-2">
           {posts.length === 0 && (
@@ -184,6 +191,7 @@ export default function BlogReview() {
                 <span className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[p.status]}`}>
                   {p.status}
                 </span>
+                <span className="ml-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{p.topic_id ? "Evergreen" : "News"}</span>
                 <span className="block font-semibold text-slate-900 mt-2 leading-snug">{p.title}</span>
                 <span className="block text-xs text-slate-500 mt-1">
                   {p.source_name} · {formatDate(p.created_at)}
@@ -199,6 +207,7 @@ export default function BlogReview() {
           posts.length > 0 && <p className="text-slate-500">Choose a post to review.</p>
         )}
       </div>
+      )}
     </Shell>
   );
 }
@@ -497,10 +506,14 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
       {/* Right: source, quotes, checks and decision */}
       <aside className="grid gap-4 xl:sticky xl:top-6 min-w-0">
         <div className="rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Official source</p>
-          <a href={post.source_url} target="_blank" rel="noopener" className="mt-1 text-cyan-700 font-semibold underline inline-flex items-start gap-1 break-words">
-            {post.source_title} <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0" />
-          </a>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            {postSources(post).length > 1 ? "Official sources" : "Official source"}
+          </p>
+          {postSources(post).map((src) => (
+            <a key={src.url} href={src.url} target="_blank" rel="noopener" className="mt-1 text-cyan-700 font-semibold underline flex items-start gap-1 break-words">
+              {src.title} <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0" />
+            </a>
+          ))}
           <p className="text-sm text-slate-500">{post.source_name}</p>
         </div>
 
@@ -598,6 +611,145 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
           </ul>
         </div>
       </aside>
+    </div>
+  );
+}
+
+const KIND_HELP: Record<TopicKind, string> = {
+  term: "Explain a term (e.g. What is a disregarded entity?)",
+  problem: "A reader's problem (e.g. Got a CP2000 notice?)",
+  solution: "A how-to (e.g. How to get an EIN as a non-resident)",
+  comparison: "Compare options (e.g. LLC vs C-corp)",
+};
+
+/** Evergreen topic queue: the worker writes the highest-priority queued topics when news doesn't fill the day. */
+function TopicsPanel() {
+  const { toast } = useToast();
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [kind, setKind] = useState<TopicKind>("term");
+  const [title, setTitle] = useState("");
+  const [angle, setAngle] = useState("");
+  const [urls, setUrls] = useState("");
+  const [priority, setPriority] = useState(60);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<{ topics: Topic[] }>("/api/blog/review/topics")
+      .then((d) => setTopics(d.topics))
+      .catch((e) => toast({ title: "Couldn't load topics", description: e.message, variant: "destructive" }));
+  }, [toast]);
+
+  const call = async (label: string, fn: () => Promise<{ topics: Topic[] }>) => {
+    setBusy(true);
+    try {
+      setTopics((await fn()).topics);
+      toast({ title: label });
+      return true;
+    } catch (err) {
+      toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await call("Topic added", () =>
+      api("/api/blog/review/topics", {
+        method: "POST",
+        body: JSON.stringify({ kind, title, angle, priority, source_urls: urls.split(/\s+/).filter(Boolean) }),
+      }),
+    );
+    if (ok) {
+      setTitle("");
+      setAngle("");
+      setUrls("");
+    }
+  };
+
+  const queued = topics.filter((t) => t.status === "queued").length;
+
+  return (
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+      <section className="min-w-0">
+        <p className="text-sm text-slate-600 mb-3">
+          <b>{queued}</b> topics queued. Each day the worker writes the highest-priority ones to fill the slots news leaves empty.
+        </p>
+        <div className="border border-slate-200 rounded-xl overflow-x-auto">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="p-3">Topic</th>
+                <th className="p-3">Type</th>
+                <th className="p-3">Priority</th>
+                <th className="p-3">Status</th>
+                <th className="p-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {topics.map((t) => (
+                <tr key={t.id} className="border-t border-slate-100 align-top">
+                  <td className="p-3">
+                    <p className="font-semibold text-slate-900">{t.title}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 break-all">{t.source_urls.join(" · ")}</p>
+                    {t.note && <p className="text-xs text-amber-700 mt-0.5">{t.note}</p>}
+                  </td>
+                  <td className="p-3 capitalize">{t.kind}</td>
+                  <td className="p-3 tabular-nums">{t.priority}</td>
+                  <td className="p-3 capitalize">{t.status}</td>
+                  <td className="p-3 text-right whitespace-nowrap">
+                    {t.status === "queued" ? (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => call("Topic retired", () => api(`/api/blog/review/topics/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "retired" }) }))}>
+                        Retire
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => call("Topic queued again", () => api(`/api/blog/review/topics/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "queued" }) }))}>
+                        Queue again
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {topics.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="p-5 text-slate-500">No topics yet. Add the first one with the form.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <form onSubmit={add} className="rounded-xl border border-slate-200 p-4 grid gap-3 lg:sticky lg:top-6 min-w-0 [&>*]:min-w-0">
+        <p className="font-semibold text-slate-900">Add a topic</p>
+        <div className="grid gap-1.5">
+          <Label htmlFor="topic-kind">Type</Label>
+          <select id="topic-kind" value={kind} onChange={(e) => setKind(e.target.value as TopicKind)} className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm">
+            {(Object.keys(KIND_HELP) as TopicKind[]).map((k) => (
+              <option key={k} value={k}>{KIND_HELP[k]}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="topic-title">Title</Label>
+          <Input id="topic-title" required minLength={8} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What is Form 5472 and who must file it?" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="topic-angle">What it should cover (optional)</Label>
+          <Textarea id="topic-angle" rows={2} value={angle} onChange={(e) => setAngle(e.target.value)} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="topic-urls">Official source links (1–3, one per line)</Label>
+          <Textarea id="topic-urls" rows={3} required value={urls} onChange={(e) => setUrls(e.target.value)} placeholder="https://www.irs.gov/instructions/i5472" />
+          <p className="text-xs text-slate-500">Only government sources (irs.gov, fincen.gov, ssa.gov, ftb.ca.gov, …) or Cornell's U.S. Code.</p>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="topic-priority">Priority (1–100, higher is written sooner)</Label>
+          <Input id="topic-priority" type="number" min={1} max={100} value={priority} onChange={(e) => setPriority(Number(e.target.value))} />
+        </div>
+        <Button type="submit" disabled={busy}>Add topic</Button>
+      </form>
     </div>
   );
 }

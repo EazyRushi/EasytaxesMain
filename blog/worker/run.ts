@@ -2,23 +2,23 @@
 // worth a post, writes a draft from the source text, checks it twice, and saves it for review.
 // It never publishes: the database role it uses can only create drafts.
 //
-//   pnpm blog:worker              normal run (suggests up to MAX_POSTS_PER_RUN drafts; reviewers publish 1-2 a day)
+//   pnpm blog:worker              normal run (news first, then evergreen topics, up to MAX_POSTS_PER_RUN drafts; reviewers publish up to 5 a day)
 //   pnpm blog:worker --dry-run    fetch and list new items only; no AI calls, no database writes
 //
 // Env: BLOG_DB_URL_WORKER, ANTHROPIC_API_KEY, RESEND_API_KEY, REVIEWER_EMAILS, SITE_URL,
-//      CONGRESS_API_KEY (optional), MAX_POSTS_PER_RUN (default 5), MIN_SCORE (default 3), LOOKBACK_DAYS (default 7)
+//      CONGRESS_API_KEY (optional), MAX_POSTS_PER_RUN (default 8), MIN_SCORE (default 3), LOOKBACK_DAYS (default 7)
 
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
-import { checkDraft, MODEL, scoreItems, writeDraft, type Candidate } from "./ai";
+import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft } from "./ai";
 import { matchFacts } from "./facts";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
 import type { FoundItem, SourceAdapter } from "./sources/types";
-import { fetchArticleText } from "./text";
+import { fetchArticleText, fetchPage } from "./text";
 
 const DRY_RUN = process.argv.includes("--dry-run");
-const MAX_POSTS = Number(process.env.MAX_POSTS_PER_RUN ?? 5);
+const MAX_POSTS = Number(process.env.MAX_POSTS_PER_RUN ?? 8);
 const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS ?? 7);
 const MIN_SCORE = Number(process.env.MIN_SCORE ?? 3);
 
@@ -79,45 +79,76 @@ async function main() {
       // bigint ids arrive from the driver as strings; the model answers with numbers.
       .map((r) => ({ id: Number(r.id), ...adapters.get(r.url as string)! }));
     itemsFound = fresh.length;
-    console.log(`${itemsFound} items to consider`);
-    if (fresh.length === 0) {
-      await sql`update runs set status = 'ok', finished_at = now() where id = ${runId}`;
-      return;
-    }
+    console.log(`${itemsFound} news items to consider`);
 
-    // 2. Score every item; keep the best few and record why the others were skipped.
-    const candidates: Candidate[] = fresh.map(({ id, adapter, item }) => ({
-      id,
-      source: sourceInfo.get(adapter.key)!.name,
-      title: item.title,
-      published: item.publishedAt?.toISOString().slice(0, 10) ?? null,
-      summary: item.summary,
-    }));
-    const scores = await scoreItems(candidates);
-    console.log(`scored ${scores.length} of ${candidates.length} items`);
-    if (scores.length === 0) throw new Error("Claude's scores didn't match any item id; nothing was drafted");
-    const ranked = [...scores].sort((a, b) => b.score - a.score);
-    const picks = ranked.filter((s) => s.score >= MIN_SCORE).slice(0, MAX_POSTS);
-    const pickedIds = new Set(picks.map((p) => p.id));
-    for (const s of ranked) {
-      const title = fresh.find((f) => f.id === s.id)?.item.title ?? "";
-      console.log(`  ${pickedIds.has(s.id) ? "WRITE" : "skip "} ${s.score}/5 ${title.slice(0, 80)} — ${s.reason}`);
-      if (!pickedIds.has(s.id)) {
+    // Saves a written draft with its checks. Anything that fails a check is held for review.
+    const saveDraft = async (args: {
+      draft: Draft;
+      sourceText: string;
+      isBill: boolean;
+      sourceKey: string;
+      sourceUrl: string;
+      sourceTitle: string;
+      sources: { title: string; url: string }[];
+      sourceItemId: number | null;
+      topicId: number | null;
+    }) => {
+      const { draft } = args;
+      const ai = await checkDraft(draft, args.sourceText, args.isBill);
+      const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, args.sourceText);
+      const passed = ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0;
+
+      let slug = slugify(draft.title);
+      const taken = await sql`select slug from posts where slug like ${slug + "%"}`;
+      if (taken.some((r) => r.slug === slug)) slug = `${slug}-${new Date().toISOString().slice(0, 10)}`;
+
+      const [post] = await sql`
+        insert into posts (slug, title, description, body_md, tags, status, source_item_id, topic_id, source_key,
+                           source_url, source_title, sources, disclaimer, checks, checks_passed, model)
+        values (${slug}, ${draft.title.slice(0, 200)}, ${draft.description.slice(0, 320)}, ${draft.body_markdown},
+                ${draft.tags.slice(0, 5).map((t) => t.toLowerCase())}, ${passed ? "draft" : "held"}, ${args.sourceItemId}, ${args.topicId},
+                ${args.sourceKey}, ${args.sourceUrl}, ${args.sourceTitle.slice(0, 500)}, ${JSON.stringify(args.sources)}::jsonb,
+                ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code })}::jsonb, ${passed}, ${MODEL})
+        returning id`;
+      await sql`insert into post_events (post_id, action, actor, note) values (${post.id}, 'created', 'worker', ${passed ? null : "held by checks"})`;
+      drafts.push({ title: draft.title, held: !passed });
+      console.log(`drafted "${draft.title}" (${passed ? "checks passed" : "held"})`);
+    };
+
+    // 2. News first: score every item, keep the best, and record why the others were skipped.
+    let picks: { id: number; score: number; reason: string }[] = [];
+    if (fresh.length > 0) {
+      const candidates: Candidate[] = fresh.map(({ id, adapter, item }) => ({
+        id,
+        source: sourceInfo.get(adapter.key)!.name,
+        title: item.title,
+        published: item.publishedAt?.toISOString().slice(0, 10) ?? null,
+        summary: item.summary,
+      }));
+      const scores = await scoreItems(candidates);
+      console.log(`scored ${scores.length} of ${candidates.length} items`);
+      if (scores.length === 0) throw new Error("Claude's scores didn't match any item id; nothing was drafted");
+      const ranked = [...scores].sort((a, b) => b.score - a.score);
+      picks = ranked.filter((s) => s.score >= MIN_SCORE).slice(0, MAX_POSTS);
+      const pickedIds = new Set(picks.map((p) => p.id));
+      for (const s of ranked) {
+        const title = fresh.find((f) => f.id === s.id)?.item.title ?? "";
+        console.log(`  ${pickedIds.has(s.id) ? "WRITE" : "skip "} ${s.score}/5 ${title.slice(0, 80)} — ${s.reason}`);
         // Items that scored well but missed the per-run limit stay 'new' for the next run.
-        if (s.score < MIN_SCORE) await sql`update source_items set status = 'skipped', note = ${`${s.score}/5: ${s.reason}`.slice(0, 500)} where id = ${s.id}`;
+        if (!pickedIds.has(s.id) && s.score < MIN_SCORE) {
+          await sql`update source_items set status = 'skipped', note = ${`${s.score}/5: ${s.reason}`.slice(0, 500)} where id = ${s.id}`;
+        }
       }
     }
 
-    // 3. Write and check each pick. One failure doesn't stop the others.
+    // 3. Write and check each news pick. One failure doesn't stop the others.
     for (const pick of picks) {
-      const entry = fresh.find((f) => f.id === pick.id)!;
-      const { adapter, item } = entry;
+      const { adapter, item } = fresh.find((f) => f.id === pick.id)!;
       const info = sourceInfo.get(adapter.key)!;
       try {
         await sql`update source_items set status = 'selected', note = ${`${pick.score}/5: ${pick.reason}`.slice(0, 500)} where id = ${pick.id}`;
         const text = adapter.fullText ? await adapter.fullText(item) : await fetchArticleText(item.url);
         if (text.length < 300) throw new Error("source text too short to write from");
-
         const draft = await writeDraft({
           sourceName: info.name,
           sourceTitle: item.title,
@@ -126,30 +157,64 @@ async function main() {
           isBill: Boolean(adapter.isBill),
           text,
         });
-        const ai = await checkDraft(draft, text, Boolean(adapter.isBill));
-        const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, `${item.title}\n${text}`);
-        const passed = ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0;
-
-        let slug = slugify(draft.title);
-        const taken = await sql`select slug from posts where slug like ${slug + "%"}`;
-        if (taken.some((r) => r.slug === slug)) slug = `${slug}-${new Date().toISOString().slice(0, 10)}`;
-
-        const [post] = await sql`
-          insert into posts (slug, title, description, body_md, tags, status, source_item_id, source_key,
-                             source_url, source_title, disclaimer, checks, checks_passed, model)
-          values (${slug}, ${draft.title.slice(0, 200)}, ${draft.description.slice(0, 320)}, ${draft.body_markdown},
-                  ${draft.tags.slice(0, 5).map((t) => t.toLowerCase())}, ${passed ? "draft" : "held"}, ${pick.id}, ${adapter.key},
-                  ${item.url}, ${item.title.slice(0, 500)}, ${DEFAULT_DISCLAIMER},
-                  ${JSON.stringify({ ai, code })}::jsonb, ${passed}, ${MODEL})
-          returning id`;
-        await sql`insert into post_events (post_id, action, actor, note) values (${post.id}, 'created', 'worker', ${passed ? null : "held by checks"})`;
+        await saveDraft({
+          draft,
+          sourceText: `${item.title}\n${text}`,
+          isBill: Boolean(adapter.isBill),
+          sourceKey: adapter.key,
+          sourceUrl: item.url,
+          sourceTitle: item.title,
+          sources: [{ title: item.title, url: item.url }],
+          sourceItemId: pick.id,
+          topicId: null,
+        });
         await sql`update source_items set status = 'drafted' where id = ${pick.id}`;
-        drafts.push({ title: draft.title, held: !passed });
-        console.log(`drafted "${draft.title}" (${passed ? "checks passed" : "held"})`);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.error(`[${adapter.key}] could not draft "${item.title}": ${message}`);
         await sql`update source_items set status = 'failed', note = ${message.slice(0, 500)} where id = ${pick.id}`;
+      }
+    }
+
+    // 4. Evergreen topics fill the remaining slots, so there are MAX_POSTS drafts every day.
+    const slots = Math.max(0, MAX_POSTS - picks.length);
+    const topics = slots
+      ? await sql`select id, kind, title, angle, source_key, source_urls from topics
+                  where status = 'queued' order by priority desc, created_at limit ${slots}`
+      : [];
+    console.log(`${topics.length} evergreen topics for ${slots} remaining slots`);
+    for (const t of topics) {
+      const info = sourceInfo.get(t.source_key as string);
+      try {
+        if (!info) throw new Error(`unknown source ${t.source_key}`);
+        const pages = [];
+        for (const url of t.source_urls as string[]) {
+          pages.push({ url, ...(await fetchPage(url, url.includes("irs.gov") ? "field--name-body" : undefined)) });
+        }
+        if (pages.some((p) => p.text.length < 300)) throw new Error("a source page had too little text to write from");
+        const draft = await writeEvergreen({
+          kind: t.kind as "term" | "problem" | "solution" | "comparison",
+          title: t.title as string,
+          angle: t.angle as string | null,
+          reuse: info.reuse,
+          sources: pages,
+        });
+        await saveDraft({
+          draft,
+          sourceText: pages.map((p) => `${p.title}\n${p.text}`).join("\n\n"),
+          isBill: false,
+          sourceKey: info.key,
+          sourceUrl: pages[0].url,
+          sourceTitle: pages[0].title,
+          sources: pages.map((p) => ({ title: p.title, url: p.url })),
+          sourceItemId: null,
+          topicId: Number(t.id),
+        });
+        await sql`update topics set status = 'drafted', used_at = now() where id = ${t.id}`;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(`[topic] could not draft "${t.title}": ${message}`);
+        await sql`update topics set status = 'failed', note = ${message.slice(0, 500)} where id = ${t.id}`;
       }
     }
 
