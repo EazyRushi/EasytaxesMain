@@ -5,8 +5,15 @@ import { renderPage, ORG_REF } from "../../blog/server/page";
 import { articlePageHtml } from "../../client/src/lib/blog-theme";
 import { newsView } from "../../client/src/lib/blog-views";
 
+// Retired articles that now live elsewhere. Permanent (301) so search engines move to the new page.
+const MOVED: Record<string, string> = {
+  "what-is-form-5472-and-who-must-file-it": "/basics/form-5472-foreign-owned-llc",
+};
+
 // GET /blog/:slug — server-rendered article with its own metadata and Article schema.
 export async function onRequestGet({ request, env, params }: PagesContext<"slug">) {
+  const moved = MOVED[params.slug];
+  if (moved) return Response.redirect(new URL(moved, request.url).toString(), 301);
   let post: Awaited<ReturnType<typeof getPublished>> = null;
   try {
     post = /^[a-z0-9-]{1,100}$/.test(params.slug) ? await getPublished(env, params.slug) : null;
