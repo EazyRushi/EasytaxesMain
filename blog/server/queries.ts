@@ -244,3 +244,19 @@ export async function approveAllBasics(env: Env, reviewer: string, note: string 
   }
   return waiting.length;
 }
+
+/** Counts for the approval screen's sidebar. */
+export async function reviewCounts(env: Env) {
+  const sql = db(env);
+  const [row] = await sql`
+    select
+      count(*) filter (where kind = 'blog' and status in ('draft', 'held'))::int as waiting,
+      count(*) filter (where kind = 'blog' and status = 'held')::int as held,
+      count(*) filter (where kind = 'blog' and status = 'published')::int as published,
+      count(*) filter (where kind = 'blog' and status = 'rejected')::int as rejected,
+      count(*) filter (where kind = 'basics' and status in ('draft', 'held'))::int as basics_waiting,
+      count(*) filter (where kind = 'basics')::int as basics_total,
+      (select count(*) from topics where status = 'queued')::int as topics_queued
+    from posts`;
+  return row as Record<"waiting" | "held" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
+}

@@ -1,7 +1,24 @@
-// Private approval screen: a signed-in reviewer reads, edits, publishes, holds or rejects drafts.
+// Private approval screen ("Editorial desk"): a signed-in reviewer reads, edits, publishes, holds or
+// rejects drafts, manages basics pages and evergreen topics.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, LogOut, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  History as HistoryIcon,
+  Image as ImageIcon,
+  Inbox,
+  ListTodo,
+  LogOut,
+  Quote,
+  Search,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,6 +56,8 @@ interface Run {
   error: string | null;
 }
 
+type Counts = Record<"waiting" | "held" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
+
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getToken();
   if (!token) throw Object.assign(new Error("Please sign in."), { status: 401 });
@@ -49,39 +68,109 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const STATUS_STYLE: Record<PostStatus, string> = {
-  draft: "bg-cyan-50 text-cyan-700",
-  held: "bg-amber-50 text-amber-700",
-  published: "bg-emerald-50 text-emerald-700",
-  rejected: "bg-slate-100 text-slate-600",
+  draft: "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200",
+  held: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+  published: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  rejected: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
 };
+const STATUS_LABEL: Record<PostStatus, string> = { draft: "Ready", held: "Held", published: "Live", rejected: "Rejected" };
+
+function StatusPill({ status }: { status: PostStatus }) {
+  return <span className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;
+}
+
+/** Number of things a reviewer should look at before approving. */
+function issueCount(p: ReviewPost) {
+  const c = p.checks;
+  return (
+    (c.ai?.issues.length ?? 0) +
+    (c.code?.missing.length ?? 0) +
+    (c.quality?.weak_phrases.length ?? 0) +
+    (c.quality?.missing_essentials.length ?? 0) +
+    (c.unverified_edits?.length ?? 0) +
+    (c.error ? 1 : 0)
+  );
+}
+
+function CheckBadge({ post }: { post: ReviewPost }) {
+  if (post.kind === "basics") return <span className="inline-flex items-center gap-1 text-xs text-slate-500"><ShieldCheck className="w-3.5 h-3.5" /> Editorial</span>;
+  const n = issueCount(post);
+  return post.checks_passed ? (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 whitespace-nowrap"><CheckCircle2 className="w-3.5 h-3.5" /> Checks passed</span>
+  ) : (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"><AlertTriangle className="w-3.5 h-3.5" /> {n || 1} to check</span>
+  );
+}
+
+function PostCard({ post, selected, onSelect }: { post: ReviewPost; selected: boolean; onSelect: () => void }) {
+  const kind = post.kind === "basics" ? post.meta.category ?? "Basics" : post.topic_id ? "Evergreen" : "News";
+  return (
+    <button
+      onClick={onSelect}
+      aria-current={selected}
+      className={`group w-full min-w-0 overflow-hidden text-left flex gap-3 rounded-xl border bg-white p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+        selected ? "border-cyan-400 shadow-md shadow-cyan-500/10" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+      }`}
+    >
+      <img src={post.image?.thumb ?? coverUrl(post.id)} alt="" width={96} height={54} loading="lazy" className="w-24 h-[54px] shrink-0 rounded-md object-cover bg-slate-100" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 min-w-0">
+          <StatusPill status={post.status} />
+          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">{kind === "US business, individual tax and assurance" ? "US business & individual" : kind}</span>
+        </span>
+        <span className="block font-semibold text-slate-900 mt-1 leading-snug text-sm line-clamp-2">{post.title}</span>
+        <span className="mt-1 flex items-center justify-between gap-2">
+          <CheckBadge post={post} />
+          <span className="text-[11px] text-slate-400 shrink-0">{formatDate(post.created_at)}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+const NAV: { tab: Tab; label: string; icon: typeof Inbox; count: (c: Counts) => number | null }[] = [
+  { tab: "waiting", label: "Waiting for review", icon: Inbox, count: (c) => c.waiting },
+  { tab: "published", label: "Published", icon: CheckCircle2, count: (c) => c.published },
+  { tab: "rejected", label: "Rejected", icon: XCircle, count: (c) => c.rejected },
+  { tab: "basics", label: "Basics pages", icon: BookOpen, count: (c) => (c.basics_waiting ? c.basics_waiting : null) },
+  { tab: "topics", label: "Topics", icon: ListTodo, count: (c) => c.topics_queued },
+];
 
 export default function BlogReview() {
   const { toast } = useToast();
   const [phase, setPhase] = useState<"loading" | "signed-out" | "not-reviewer" | "ready">("loading");
   const [reviewer, setReviewer] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
-  const [quota, setQuota] = useState<{ used: number; limit: number }>({ used: 0, limit: 2 });
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [quota, setQuota] = useState<{ used: number; limit: number }>({ used: 0, limit: 5 });
   const [tab, setTab] = useState<Tab>("waiting");
   const [posts, setPosts] = useState<ReviewPost[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "news" | "evergreen" | "held">("all");
 
   useEffect(() => {
-    document.title = "Blog review | Eazytaxes";
+    document.title = "Editorial desk | Eazytaxes";
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    const me = await api<{ email: string; runs: Run[]; publishedToday: number; publishLimit: number; counts: Counts }>("/api/blog/review/me");
+    setQuota({ used: me.publishedToday, limit: me.publishLimit });
+    setReviewer(me.email);
+    setRuns(me.runs);
+    setCounts(me.counts);
   }, []);
 
   const checkAccess = useCallback(async () => {
     if (!authConfigured()) return setPhase("signed-out");
     try {
-      const me = await api<{ email: string; runs: Run[]; publishedToday: number; publishLimit: number }>("/api/blog/review/me");
-      setQuota({ used: me.publishedToday, limit: me.publishLimit });
-      setReviewer(me.email);
-      setRuns(me.runs);
+      await refreshMe();
       setPhase("ready");
     } catch (err) {
       const status = (err as { status?: number }).status;
       setPhase(status === 403 ? "not-reviewer" : "signed-out");
     }
-  }, []);
+  }, [refreshMe]);
 
   useEffect(() => {
     checkAccess();
@@ -98,134 +187,189 @@ export default function BlogReview() {
     if (phase === "ready") loadPosts().catch((e) => toast({ title: "Couldn't load posts", description: e.message, variant: "destructive" }));
   }, [phase, loadPosts, toast]);
 
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return posts.filter((p) => {
+      if (filter === "news" && p.topic_id) return false;
+      if (filter === "evergreen" && !p.topic_id) return false;
+      if (filter === "held" && p.status !== "held") return false;
+      return !q || p.title.toLowerCase().includes(q) || p.source_name.toLowerCase().includes(q);
+    });
+  }, [posts, query, filter]);
+
   const selected = posts.find((p) => p.id === selectedId) ?? null;
 
   const onUpdated = (post: ReviewPost) => {
-    if (post.status === "published") setQuota((q) => ({ ...q, used: q.used + 1 }));
     setPosts((list) => {
       const stillInTab = tab !== "topics" && tab !== "basics" && TAB_STATUSES[tab].includes(post.status);
       return stillInTab ? list.map((p) => (p.id === post.id ? post : p)) : list.filter((p) => p.id !== post.id);
     });
     if (tab === "topics" || tab === "basics" || !TAB_STATUSES[tab].includes(post.status)) setSelectedId(null);
+    refreshMe().catch(() => undefined);
   };
 
-  if (phase === "loading") return <Shell><p className="text-slate-500">Checking your sign-in…</p></Shell>;
-  if (phase === "signed-out") return <Shell><SignIn onSignedIn={checkAccess} /></Shell>;
+  const doSignOut = () => signOut().then(() => setPhase("signed-out"));
+
+  if (phase === "loading") return <CenteredShell><p className="text-slate-500">Checking your sign-in…</p></CenteredShell>;
+  if (phase === "signed-out") return <CenteredShell><SignIn onSignedIn={checkAccess} /></CenteredShell>;
   if (phase === "not-reviewer") {
     return (
-      <Shell>
+      <CenteredShell>
         <div className="max-w-md">
           <h1 className="text-2xl font-black text-slate-900">This account can't review posts</h1>
           <p className="text-slate-600 mt-2">Ask an admin to add your email to the reviewer list, then sign in again.</p>
-          <Button className="mt-6" variant="outline" onClick={() => signOut().then(() => setPhase("signed-out"))}>
-            Sign out
-          </Button>
+          <Button className="mt-6" variant="outline" onClick={doSignOut}>Sign out</Button>
         </div>
-      </Shell>
+      </CenteredShell>
     );
   }
 
   const lastRun = runs[0];
+  const pct = Math.min(100, Math.round((quota.used / Math.max(1, quota.limit)) * 100));
 
   return (
-    <Shell
-      right={
-        <div className="flex items-center gap-3 text-sm text-slate-600">
-          <span className="hidden sm:inline">{reviewer}</span>
-          <Button size="sm" variant="outline" onClick={() => signOut().then(() => setPhase("signed-out"))}>
-            <LogOut className="w-4 h-4 mr-1" /> Sign out
-          </Button>
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 bg-slate-950 text-white">
+        <div className="px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <a href="/" className="flex items-baseline gap-2 font-bold">
+            <span>eazy<span className="text-[#3FB9CB]">taxes</span></span>
+            <span className="text-slate-400 font-medium text-sm">Editorial desk</span>
+          </a>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden sm:inline text-slate-300">{reviewer}</span>
+            <button onClick={doSignOut} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-slate-300 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+              <LogOut className="w-4 h-4" /> <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
         </div>
-      }
-    >
-      {lastRun && (
-        <p className={`text-sm mb-5 ${lastRun.status === "failed" ? "text-red-600" : "text-slate-500"}`}>
-          Last worker run {formatDate(lastRun.started_at)}:{" "}
-          {lastRun.status === "failed"
-            ? `failed (${lastRun.error ?? "unknown error"}). Nothing was published.`
-            : lastRun.status === "running"
-              ? "still running."
-              : `${lastRun.items_found} new items, ${lastRun.drafts_created} drafts, ${lastRun.held} held.`}
-        </p>
-      )}
+      </header>
 
-      <div className="flex gap-2 mb-5" role="tablist">
-        {(["waiting", "published", "rejected", "basics", "topics"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-full text-sm font-semibold transition ${
-              tab === t ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            {{ waiting: "Waiting for review", published: "Published", rejected: "Rejected", basics: "Basics", topics: "Topics" }[t]}
-          </button>
-        ))}
-      </div>
+      <div className="flex-1 flex min-h-0">
+        {/* Sidebar */}
+        <aside className="hidden lg:flex w-64 shrink-0 flex-col gap-6 border-r border-slate-200 bg-white px-3 py-5 sticky top-14 h-[calc(100vh-3.5rem)]">
+          <nav className="grid gap-1" aria-label="Sections">
+            {NAV.map(({ tab: t, label, icon: Icon, count }) => {
+              const n = counts ? count(counts) : null;
+              const active = tab === t;
+              return (
+                <button
+                  key={t}
+                  onClick={() => { setTab(t); setSelectedId(null); }}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                    active ? "bg-cyan-50 text-cyan-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${active ? "text-cyan-600" : "text-slate-400"}`} />
+                  <span className="flex-1 text-left">{label}</span>
+                  {n !== null && (
+                    <span className={`min-w-6 text-center text-xs font-semibold tabular-nums rounded-full px-1.5 py-0.5 ${active ? "bg-cyan-600 text-white" : "bg-slate-100 text-slate-600"}`}>{n}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-      <p className="text-sm text-slate-600 mb-5">
-        Published today: <b>{quota.used} of {quota.limit}</b>. The worker writes up to 8 drafts a day, news first and then evergreen
-        topics from the Topics list; approve the best, up to {quota.limit} a day.
-      </p>
+          <div className="rounded-xl border border-slate-200 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Published today</p>
+            <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{quota.used}<span className="text-base font-semibold text-slate-400"> / {quota.limit}</span></p>
+            <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={quota.used} aria-valuemin={0} aria-valuemax={quota.limit}>
+              <div className={`h-full rounded-full ${quota.used >= quota.limit ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-slate-500">News and evergreen posts. Basics pages don't count.</p>
+          </div>
 
-      {tab === "topics" ? (
-        <TopicsPanel />
-      ) : tab === "basics" ? (
-        <BasicsPanel />
-      ) : (
-      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
-        <ul className="grid gap-2">
-          {posts.length === 0 && (
-            <li className="text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl p-5">
-              {tab === "waiting" ? "No drafts waiting. The worker emails you when a new one is ready." : "Nothing here yet."}
-            </li>
+          {lastRun && (
+            <div className="rounded-xl border border-slate-200 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Last worker run</p>
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                <span className={`w-2 h-2 rounded-full ${lastRun.status === "failed" ? "bg-red-500" : lastRun.status === "running" ? "bg-amber-400" : "bg-emerald-500"}`} />
+                {lastRun.status === "failed" ? "Failed" : lastRun.status === "running" ? "Running" : "Completed"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(lastRun.started_at).toLocaleString()}</p>
+              <p className="mt-2 text-xs text-slate-600">
+                {lastRun.status === "failed" ? `${lastRun.error ?? "Unknown error"}. Nothing was published.` : `${lastRun.items_found} news items · ${lastRun.drafts_created} drafts · ${lastRun.held} held`}
+              </p>
+            </div>
           )}
-          {posts.map((p) => (
-            <li key={p.id}>
-              <button
-                onClick={() => setSelectedId(p.id)}
-                className={`w-full text-left rounded-xl border p-4 transition ${
-                  p.id === selectedId ? "border-cyan-400 bg-cyan-50/40" : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                <span className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[p.status]}`}>
-                  {p.status}
-                </span>
-                <span className="ml-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{p.topic_id ? "Evergreen" : "News"}</span>
-                <span className="block font-semibold text-slate-900 mt-2 leading-snug">{p.title}</span>
-                <span className="block text-xs text-slate-500 mt-1">
-                  {p.source_name} · {formatDate(p.created_at)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        </aside>
 
-        {selected ? (
-          <Editor key={selected.id + selected.updated_at} post={selected} onUpdated={onUpdated} limitReached={quota.used >= quota.limit} />
-        ) : (
-          posts.length > 0 && <p className="text-slate-500">Choose a post to review.</p>
-        )}
+        {/* Main */}
+        <main className="flex-1 min-w-0 px-4 sm:px-6 py-5">
+          {/* Small screens: section tabs */}
+          <nav className="lg:hidden -mx-4 px-4 mb-4 flex gap-2 overflow-x-auto" aria-label="Sections">
+            {NAV.map(({ tab: t, label, count }) => (
+              <button key={t} onClick={() => { setTab(t); setSelectedId(null); }} className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${tab === t ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200"}`}>
+                {label}{counts && count(counts) !== null ? ` · ${count(counts)}` : ""}
+              </button>
+            ))}
+          </nav>
+
+          {tab === "topics" ? (
+            <TopicsPanel />
+          ) : tab === "basics" ? (
+            <BasicsPanel onChanged={() => refreshMe().catch(() => undefined)} />
+          ) : (
+            <div className="grid lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+              <section className="grid grid-cols-1 gap-3 min-w-0 lg:sticky lg:top-[4.75rem]" aria-label="Drafts">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input aria-label="Search drafts" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles or sources" className="pl-9 bg-white" />
+                </div>
+                {tab === "waiting" && (
+                  <div className="flex gap-1.5 flex-wrap">
+                    {(["all", "news", "evergreen", "held"] as const).map((f) => (
+                      <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${filter === f ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:border-slate-300"}`}>
+                        {f === "held" ? `Held${counts ? ` · ${counts.held}` : ""}` : f}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <ul className="grid grid-cols-1 gap-2 min-w-0 lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1">
+                  {visible.length === 0 && (
+                    <li className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+                      {posts.length === 0
+                        ? tab === "waiting" ? "No drafts waiting. New drafts arrive after the daily run at 13:30 UTC." : "Nothing here yet."
+                        : "No drafts match this search."}
+                    </li>
+                  )}
+                  {visible.map((p) => (
+                    <li key={p.id}><PostCard post={p} selected={p.id === selectedId} onSelect={() => setSelectedId(p.id)} /></li>
+                  ))}
+                </ul>
+              </section>
+
+              {selected ? (
+                <Editor key={selected.id + selected.updated_at} post={selected} onUpdated={onUpdated} limitReached={quota.used >= quota.limit} />
+              ) : (
+                <div className="hidden lg:flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-24 text-slate-500">
+                  <FileText className="w-8 h-8 text-slate-300" />
+                  <p className="mt-3">{posts.length ? "Choose a draft to review." : "Nothing to review right now."}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
       </div>
-      )}
-    </Shell>
+    </div>
   );
 }
 
-function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+function CenteredShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-white">
-      <header className="border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
-          <a href="/" className="font-bold text-slate-900">
-            eazytaxes <span className="text-slate-400 font-medium">· Blog review</span>
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <header className="bg-slate-950 text-white">
+        <div className="px-4 sm:px-6 h-14 flex items-center">
+          <a href="/" className="flex items-baseline gap-2 font-bold">
+            <span>eazy<span className="text-[#3FB9CB]">taxes</span></span>
+            <span className="text-slate-400 font-medium text-sm">Editorial desk</span>
           </a>
-          {right}
         </div>
       </header>
-      <main className="max-w-7xl mx-auto px-5 py-8">{children}</main>
+      <main className="flex-1 flex items-start justify-center px-4 py-16">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">{children}</div>
+      </main>
     </div>
   );
 }
@@ -447,189 +591,267 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
   const canPublish = post.status === "draft" || post.status === "held";
   const needsNote = !post.checks_passed;
 
+  const issues = issueCount(post);
+  const [panel, setPanel] = useState<"checks" | "quotes" | "images" | "history">(post.checks_passed || post.kind === "basics" ? "quotes" : "checks");
+  const matched = facts.length - missing.length;
+  const sources = postSources(post).filter((s) => s.url);
+  const publicUrl = post.kind === "basics" ? `/basics/${post.slug}` : `/blog/${post.slug}`;
+
+  const PANELS: { id: typeof panel; label: string; icon: typeof Quote; badge?: string }[] = [
+    { id: "checks", label: "Checks", icon: ShieldCheck, badge: post.kind === "basics" ? undefined : issues ? String(issues) : "✓" },
+    { id: "quotes", label: "Sources", icon: Quote, badge: facts.length ? `${matched}/${facts.length}` : undefined },
+    { id: "images", label: "Images", icon: ImageIcon },
+    { id: "history", label: "History", icon: HistoryIcon, badge: history.length ? String(history.length) : undefined },
+  ];
+
   return (
-    <div className="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
-      {/* Left: the draft */}
-      <section className="grid gap-4 min-w-0">
-        <div className="flex items-center justify-between gap-3">
-          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[post.status]}`}>{post.status}</span>
-          <button type="button" className="text-sm font-semibold text-cyan-700" onClick={() => setEditing((e) => !e)}>
-            {editing ? "Show preview" : "Edit"}
-          </button>
-        </div>
-
-        {editing ? (
-          <div className="grid gap-4">
-            <div className="grid gap-1.5">
-              <Label htmlFor="post-title">Title</Label>
-              <Input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="post-description">
-                Description <span className="text-slate-400 font-normal">({description.length}/160 shown in Google)</span>
-              </Label>
-              <Textarea id="post-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={320} />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="grid gap-1.5">
-                <Label htmlFor="post-slug">Address</Label>
-                <div className="flex items-center gap-1 text-sm text-slate-500 min-w-0">
-                  <span className="shrink-0">/blog/</span>
-                  <Input id="post-slug" value={slug} onChange={(e) => setSlug(e.target.value)} disabled={post.status === "published"} />
-                </div>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="post-tags">Tags (comma separated)</Label>
-                <Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="post-body">Article (Markdown)</Label>
-              <Textarea id="post-body" rows={24} className="font-mono text-sm" value={body} onChange={(e) => setBody(e.target.value)} />
-            </div>
-            <div className="flex gap-3">
-              <Button disabled={busy || !dirty} onClick={save}>Save edits</Button>
-              <Button variant="outline" disabled={busy} onClick={() => { setTitle(post.title); setDescription(post.description); setSlug(post.slug); setTags(post.tags.join(", ")); setBody(post.body_md); setEditing(false); }}>
-                Discard
-              </Button>
-            </div>
-            <p className="text-xs text-slate-500">New dates, amounts, forms or sections you add are flagged as unverified until checked against the source.</p>
+    <div className="grid gap-4 min-w-0">
+      {/* Action bar: always visible while reading */}
+      <div className="sticky top-14 z-20 -mx-4 sm:mx-0 px-4 sm:px-4 py-3 bg-white/95 backdrop-blur border-y sm:border sm:rounded-xl border-slate-200 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <StatusPill status={post.status} />
+            <CheckBadge post={post} />
+            {post.status === "published" && (
+              <a href={publicUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:underline">
+                View live <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
-        ) : (
-          <article className="border border-slate-200 rounded-xl p-6">
-            <h2 className="text-2xl font-black text-slate-900 leading-tight">{title}</h2>
-            <p className="text-slate-600 mt-2">{description}</p>
-            <div className="prose prose-slate max-w-none mt-6" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-            <p className="text-xs text-slate-500 mt-6 border-t border-slate-100 pt-4">{post.disclaimer}</p>
-          </article>
-        )}
-      </section>
-
-      {/* Right: source, quotes, checks and decision */}
-      <aside className="grid gap-4 xl:sticky xl:top-6 min-w-0">
-        <PhotoCard post={post} busy={busy} onSave={(image, downloadLocation) =>
-          run(image ? "Photo updated" : "Photo removed", () =>
-            api(`/api/blog/review/posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ image, download_location: downloadLocation }) }),
-          )
-        } />
-        <div className="rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {postSources(post).length > 1 ? "Official sources" : "Official source"}
-          </p>
-          {postSources(post).map((src) => (
-            <a key={src.url} href={src.url} target="_blank" rel="noopener" className="mt-1 text-cyan-700 font-semibold underline flex items-start gap-1 break-words">
-              {src.title} <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0" />
-            </a>
-          ))}
-          <p className="text-sm text-slate-500">{post.source_name}</p>
-        </div>
-
-        <div className={`rounded-xl border p-4 ${post.checks_passed ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/60"}`}>
-          <p className="font-semibold flex items-center gap-2 text-slate-900">
-            {post.checks_passed ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-amber-600" />}
-            {post.checks_passed ? "Every fact matches a source quote" : "Held: some facts need checking"}
-          </p>
-          {post.checks.error && <p className="text-sm text-red-700 mt-2">Check error: {post.checks.error}</p>}
-          {ai && <p className="text-sm text-slate-700 mt-2">AI check ({ai.verdict}): {ai.summary}</p>}
-          {ai && ai.issues.length > 0 && (
-            <ul className="mt-2 grid gap-1 text-sm">
-              {ai.issues.map((i, n) => (
-                <li key={n} className="flex gap-2">
-                  <XCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                  <span><b>{i.claim}</b> — {i.problem}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {(post.checks.quality?.weak_phrases.length ?? 0) > 0 && (
-            <div className="text-sm text-amber-800 mt-2">
-              <p className="font-semibold">Wording that suggests the full source wasn't used:</p>
-              <ul className="list-disc ml-5">{post.checks.quality!.weak_phrases.map((w, n) => <li key={n}>“{w}”</li>)}</ul>
-            </div>
-          )}
-          {(post.checks.quality?.missing_essentials.length ?? 0) > 0 && (
-            <p className="text-sm text-amber-800 mt-2">This rule change doesn't say: {post.checks.quality!.missing_essentials.join(", ")}.</p>
-          )}
-          {post.kind === "basics" && post.checks.basics && (
-            <p className="text-sm text-slate-700 mt-2">Written and fact-checked by the editorial team on {post.checks.basics.facts_checked}.</p>
-          )}
-          {unverified.length > 0 && (
-            <p className="text-sm text-amber-800 mt-2">Added in edits, not verified: {unverified.map((f) => f.value).join(", ")}</p>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-slate-200 p-4">
-          <p className="font-semibold text-slate-900">
-            Facts and source quotes <span className="text-slate-500 font-normal">({facts.length - missing.length}/{facts.length} matched)</span>
-          </p>
-          {facts.length === 0 && <p className="text-sm text-slate-500 mt-2">No dates, amounts, forms or code sections in this draft.</p>}
-          <ul className="mt-3 grid gap-3 max-h-[28rem] overflow-y-auto pr-1">
-            {facts.map((f, n) => (
-              <li key={n} className="text-sm">
-                <p className="flex items-center gap-2">
-                  {f.quote ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <XCircle className="w-4 h-4 text-red-600 shrink-0" />}
-                  <span className="text-slate-500">{KIND_LABEL[f.kind] ?? f.kind}</span>
-                  <b className="text-slate-900">{f.value}</b>
-                </p>
-                {f.quote ? (
-                  <blockquote className="mt-1 ml-6 border-l-2 border-slate-200 pl-3 text-slate-600 italic break-words">“{f.quote}”</blockquote>
-                ) : (
-                  <p className="mt-1 ml-6 text-red-700">Not found in the source. Check it before approving.</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 p-4 grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="post-note">
-              Note {needsNote ? "(required: confirm you checked the flagged facts)" : "(required to reject)"}
-            </Label>
-            <Input id="post-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Deadline checked against the FinCEN order" />
-          </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {canPublish && (
               <Button
                 disabled={busy || dirty || limitReached || (needsNote && !note.trim())}
-                title={dirty ? "Save your edits first" : limitReached ? "Today's publishing limit is reached" : undefined}
+                title={dirty ? "Save your edits first" : limitReached ? "Today's publishing limit is reached" : needsNote && !note.trim() ? "Add a note confirming you checked the flagged items" : undefined}
                 className="bg-emerald-600 hover:bg-emerald-700"
                 onClick={() => decide("publish", "Approved and published")}
               >
-                Approve
+                <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve
               </Button>
             )}
-            {!editing && post.status !== "rejected" && (
-              <Button variant="outline" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
+            {post.status !== "rejected" && (
+              <Button variant="outline" disabled={busy} onClick={() => setEditing((e) => !e)}>{editing ? "Preview" : "Edit"}</Button>
             )}
             {post.status !== "rejected" && post.status !== "published" && (
-              <Button variant="outline" disabled={busy || !note.trim()} className="text-red-700" onClick={() => decide("reject", "Rejected")}>
+              <Button variant="outline" disabled={busy || !note.trim()} title={!note.trim() ? "Add a note saying why" : undefined} className="text-red-700 hover:text-red-800" onClick={() => decide("reject", "Rejected")}>
                 Reject
               </Button>
             )}
             {post.status === "draft" && (
-              <Button variant="ghost" disabled={busy || !note.trim()} onClick={() => decide("hold", "Held")}>Hold</Button>
+              <Button variant="ghost" disabled={busy || !note.trim()} title={!note.trim() ? "Add a note saying why" : undefined} onClick={() => decide("hold", "Held")}>Hold</Button>
             )}
             {post.status === "published" && (
               <Button variant="outline" disabled={busy} onClick={() => decide("unpublish", "Unpublished")}>Unpublish</Button>
             )}
           </div>
-          {limitReached && canPublish && <p className="text-xs text-slate-500">Today's limit is reached. This draft can be approved tomorrow.</p>}
         </div>
+        {post.status !== "rejected" && (
+          <div className="mt-2.5 flex items-center gap-2">
+            <Label htmlFor="post-note" className="sr-only">Note</Label>
+            <Input
+              id="post-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="h-9 text-sm"
+              placeholder={needsNote ? "Note (required to approve): confirm you checked the flagged items" : "Note (required to reject or hold)"}
+            />
+          </div>
+        )}
+        {limitReached && canPublish && <p className="mt-2 text-xs text-amber-700">Today's limit of posts is reached. Approve this one tomorrow, or hold it.</p>}
+      </div>
 
-        <div className="rounded-xl border border-slate-200 p-4">
-          <p className="font-semibold text-slate-900">History</p>
-          <ul className="mt-2 grid gap-1.5 text-sm text-slate-600">
-            {history.map((h, n) => (
-              <li key={n}>
-                <b className="text-slate-800 capitalize">{h.action}</b> by {h.actor} · {new Date(h.at).toLocaleString()}
-                {h.note && <span className="block text-slate-500">“{h.note}”</span>}
-              </li>
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+        {/* The draft */}
+        <section className="min-w-0">
+          {editing ? (
+            <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="grid gap-1.5">
+                <Label htmlFor="post-title">Title</Label>
+                <Input id="post-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="post-description">
+                  Description <span className={`font-normal ${description.length > 160 ? "text-amber-600" : "text-slate-400"}`}>({description.length}/160 shown in Google)</span>
+                </Label>
+                <Textarea id="post-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={320} />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="post-slug">Address</Label>
+                  <div className="flex items-center gap-1 text-sm text-slate-500 min-w-0">
+                    <span className="shrink-0">/{post.kind === "basics" ? "basics" : "blog"}/</span>
+                    <Input id="post-slug" value={slug} onChange={(e) => setSlug(e.target.value)} disabled={post.status === "published"} />
+                  </div>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="post-tags">Tags (comma separated)</Label>
+                  <Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="post-body">Article (Markdown)</Label>
+                <Textarea id="post-body" rows={26} className="font-mono text-sm leading-relaxed" value={body} onChange={(e) => setBody(e.target.value)} />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button disabled={busy || !dirty} onClick={save}>Save edits</Button>
+                <Button variant="outline" disabled={busy} onClick={() => { setTitle(post.title); setDescription(post.description); setSlug(post.slug); setTags(post.tags.join(", ")); setBody(post.body_md); setEditing(false); }}>
+                  Discard
+                </Button>
+                <p className="text-xs text-slate-500">New dates, amounts, forms or sections you add are flagged until checked against the source.</p>
+              </div>
+            </div>
+          ) : (
+            <article className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+              <img src={post.image?.url ?? coverUrl(post.id)} alt={post.image?.alt ?? ""} width={1600} height={900} className="w-full aspect-[16/8] object-cover bg-slate-100" />
+              <div className="p-5 sm:p-8">
+                <p className="text-xs font-semibold uppercase tracking-widest text-cyan-700">
+                  {post.kind === "basics" ? post.meta.category : `${post.topic_id ? "Evergreen" : "News"} · ${post.source_name}`}
+                </p>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight">{title}</h2>
+                <p className="mt-3 text-slate-600 leading-relaxed">{description}</p>
+                <div className="prose prose-slate max-w-none mt-6 prose-a:text-cyan-700 prose-headings:tracking-tight" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                <p className="text-xs text-slate-500 mt-8 border-t border-slate-100 pt-4">{post.disclaimer}</p>
+              </div>
+            </article>
+          )}
+        </section>
+
+        {/* Inspector */}
+        <aside className="min-w-0 rounded-2xl border border-slate-200 bg-white xl:sticky xl:top-[11.5rem] overflow-hidden">
+          <div className="grid grid-cols-4 border-b border-slate-200" role="tablist" aria-label="Review details">
+            {PANELS.map(({ id, label, icon: Icon, badge }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={panel === id}
+                onClick={() => setPanel(id)}
+                className={`flex flex-col items-center gap-1 py-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500 ${
+                  panel === id ? "text-cyan-800 bg-cyan-50/60 shadow-[inset_0_-2px_0_#0891b2]" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span className="flex items-center gap-1">
+                  {label}
+                  {badge && <span className={`rounded-full px-1.5 text-[10px] tabular-nums ${id === "checks" && issues ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{badge}</span>}
+                </span>
+              </button>
             ))}
-            {history.length === 0 && <li>No actions yet.</li>}
-          </ul>
-        </div>
-      </aside>
+          </div>
+
+          <div className="p-4 xl:max-h-[calc(100vh-16rem)] xl:overflow-y-auto">
+            {panel === "checks" && (
+              <div className="grid gap-3 text-sm">
+                <div className={`rounded-xl p-3 ${post.checks_passed ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+                  <p className="font-semibold flex items-center gap-2">
+                    {post.checks_passed ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                    {post.kind === "basics" ? "Editorial guide" : post.checks_passed ? "Every check passed" : "Held: check these before approving"}
+                  </p>
+                  {post.kind === "basics" && post.checks.basics && <p className="mt-1">Written and fact-checked by the editorial team on {post.checks.basics.facts_checked}.</p>}
+                </div>
+                {post.checks.error && <p className="text-red-700">Check error: {post.checks.error}</p>}
+                {ai && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">AI fact check · {ai.verdict}</p>
+                    <p className="mt-1 text-slate-700">{ai.summary}</p>
+                    {ai.issues.length > 0 && (
+                      <ul className="mt-2 grid gap-2">
+                        {ai.issues.map((i, n) => (
+                          <li key={n} className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50/50 p-2">
+                            <XCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                            <span><b>{i.claim}</b> — {i.problem}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {(post.checks.quality?.weak_phrases.length ?? 0) > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Wording that suggests the full source wasn't used</p>
+                    <ul className="mt-1 grid gap-1">{post.checks.quality!.weak_phrases.map((w, n) => <li key={n} className="rounded-lg bg-amber-50/60 p-2 text-amber-900">“{w}”</li>)}</ul>
+                  </div>
+                )}
+                {(post.checks.quality?.missing_essentials.length ?? 0) > 0 && (
+                  <p className="rounded-lg bg-amber-50/60 p-2 text-amber-900">This rule change doesn't say: <b>{post.checks.quality!.missing_essentials.join(", ")}</b>.</p>
+                )}
+                {missing.length > 0 && (
+                  <p className="rounded-lg bg-red-50 p-2 text-red-800">Not found in the source: <b>{missing.map((m) => m.value).join(", ")}</b>. See the Sources tab.</p>
+                )}
+                {unverified.length > 0 && (
+                  <p className="rounded-lg bg-amber-50/60 p-2 text-amber-900">Added in edits, not verified: <b>{unverified.map((f) => f.value).join(", ")}</b></p>
+                )}
+                {post.checks_passed && post.kind !== "basics" && !ai?.issues.length && <p className="text-slate-500">No issues. Every date, amount, form and section matches a quoted source line.</p>}
+              </div>
+            )}
+
+            {panel === "quotes" && (
+              <div className="grid gap-4 text-sm">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{sources.length > 1 ? "Official sources" : "Official source"}</p>
+                  {sources.length === 0 && <p className="mt-1 text-slate-500">No official source listed.</p>}
+                  <ul className="mt-1 grid gap-1">
+                    {sources.map((src) => (
+                      <li key={src.url}>
+                        <a href={src.url} target="_blank" rel="noopener" className="text-cyan-700 font-semibold hover:underline inline-flex items-start gap-1 break-words">
+                          {src.title} <ExternalLink className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {post.kind !== "basics" && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Facts and quotes · {matched}/{facts.length} matched</p>
+                    {facts.length === 0 && <p className="mt-1 text-slate-500">No dates, amounts, forms or code sections in this draft.</p>}
+                    <ul className="mt-2 grid gap-2.5">
+                      {facts.map((f, n) => (
+                        <li key={n} className={`rounded-lg border p-2.5 ${f.quote ? "border-slate-200" : "border-red-200 bg-red-50/50"}`}>
+                          <p className="flex items-center gap-2">
+                            {f.quote ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <XCircle className="w-4 h-4 text-red-600 shrink-0" />}
+                            <span className="text-xs text-slate-500">{KIND_LABEL[f.kind] ?? f.kind}</span>
+                            <b className="text-slate-900">{f.value}</b>
+                          </p>
+                          {f.quote ? (
+                            <blockquote className="mt-1.5 border-l-2 border-cyan-200 pl-2.5 text-slate-600 italic break-words">“{f.quote}”</blockquote>
+                          ) : (
+                            <p className="mt-1.5 text-red-700">Not found in the source. Check it before approving.</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {panel === "images" && (
+              <PhotoCard
+                post={post}
+                busy={busy}
+                onSave={(image, downloadLocation) =>
+                  run(image ? "Photo updated" : "Photo removed", () =>
+                    api(`/api/blog/review/posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ image, download_location: downloadLocation }) }),
+                  )
+                }
+              />
+            )}
+
+            {panel === "history" && (
+              <ol className="relative grid gap-4 border-l border-slate-200 ml-1.5 text-sm">
+                {history.map((h, n) => (
+                  <li key={n} className="pl-4">
+                    <span className="absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full bg-cyan-500 ring-2 ring-white" />
+                    <p><b className="text-slate-900 capitalize">{h.action}</b> <span className="text-slate-600">by {h.actor}</span></p>
+                    <p className="text-xs text-slate-500">{new Date(h.at).toLocaleString()}</p>
+                    {h.note && <p className="mt-1 text-slate-600">“{h.note}”</p>}
+                  </li>
+                ))}
+                {history.length === 0 && <li className="pl-4 text-slate-500">No actions yet.</li>}
+              </ol>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -799,8 +1021,7 @@ function PhotoCard({ post, busy, onSave }: { post: ReviewPost; busy: boolean; on
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 p-4 grid gap-3">
-      <p className="font-semibold text-slate-900">Images</p>
+    <div className="grid gap-3">
       <div>
         <p className="text-xs text-slate-500 mb-1">Cover (social preview, made automatically)</p>
         <img src={coverUrl(post.id)} alt="" width={1200} height={630} className="w-full rounded-lg border border-slate-100" />
@@ -851,12 +1072,13 @@ function PhotoCard({ post, busy, onSave }: { post: ReviewPost; busy: boolean; on
 }
 
 /** Basics pages: permanent guides from the editorial team. Approve one at a time or all at once. */
-function BasicsPanel() {
+function BasicsPanel({ onChanged }: { onChanged: () => void }) {
   const { toast } = useToast();
   const [posts, setPosts] = useState<ReviewPost[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [group, setGroup] = useState<"all" | "International tax" | "US business, individual tax and assurance">("all");
 
   const load = useCallback(() => {
     api<{ posts: ReviewPost[] }>("/api/blog/review/basics")
@@ -866,6 +1088,8 @@ function BasicsPanel() {
   useEffect(load, [load]);
 
   const waiting = posts.filter((p) => p.status === "draft" || p.status === "held");
+  const live = posts.length - waiting.length;
+  const shown = posts.filter((p) => group === "all" || p.meta.category === group);
   const selected = posts.find((p) => p.id === selectedId) ?? null;
 
   const approveAll = async () => {
@@ -873,6 +1097,7 @@ function BasicsPanel() {
     try {
       const d = await api<{ published: number; posts: ReviewPost[] }>("/api/blog/review/basics", { method: "POST", body: JSON.stringify({}) });
       setPosts(d.posts);
+      onChanged();
       toast({ title: `${d.published} basics pages published`, description: "An approval with your name and the time was recorded for each page." });
     } catch (err) {
       toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
@@ -884,45 +1109,56 @@ function BasicsPanel() {
 
   return (
     <div className="grid gap-5">
-      <div className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-700">
-          <b>{posts.length - waiting.length}</b> of {posts.length} basics pages are live. Basics pages don't count towards the daily limit.
-        </p>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-wrap items-center gap-5">
+        <div className="flex-1 min-w-[220px]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Basics pages live</p>
+          <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{live}<span className="text-base font-semibold text-slate-400"> / {posts.length}</span></p>
+          <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${posts.length ? Math.round((live / posts.length) * 100) : 0}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Permanent guides under /basics/. They don't count towards the daily limit.</p>
+        </div>
         {waiting.length > 0 &&
           (confirming ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-slate-700">Publish all {waiting.length} with your approval recorded on each?</span>
-              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={busy} onClick={approveAll}>Yes, publish all</Button>
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3">
+              <span className="text-sm text-emerald-900">Publish all {waiting.length}, with your approval recorded on each?</span>
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={busy} onClick={approveAll}>{busy ? "Publishing…" : "Yes, publish all"}</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
             </div>
           ) : (
-            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setConfirming(true)}>Approve all {waiting.length} waiting</Button>
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setConfirming(true)}>
+              <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve all {waiting.length} waiting
+            </Button>
           ))}
       </div>
-      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
-        <ul className="grid gap-2 max-h-[80vh] overflow-y-auto pr-1">
-          {posts.map((p) => (
-            <li key={p.id}>
-              <button
-                onClick={() => setSelectedId(p.id)}
-                className={`w-full text-left rounded-xl border p-3 transition ${p.id === selectedId ? "border-cyan-400 bg-cyan-50/40" : "border-slate-200 hover:border-slate-300"}`}
-              >
-                <span className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[p.status]}`}>{p.status}</span>
-                <span className="block font-semibold text-slate-900 mt-1.5 leading-snug text-sm">{p.title}</span>
-                <span className="block text-xs text-slate-500 mt-0.5">{p.meta.category}</span>
+
+      <div className="grid lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+        <section className="grid grid-cols-1 gap-3 min-w-0 lg:sticky lg:top-[4.75rem]">
+          <div className="flex gap-1.5 flex-wrap">
+            {(["all", "International tax", "US business, individual tax and assurance"] as const).map((g) => (
+              <button key={g} onClick={() => setGroup(g)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${group === g ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:border-slate-300"}`}>
+                {g === "all" ? `All · ${posts.length}` : g === "International tax" ? "International" : "US business & individual"}
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+          <ul className="grid grid-cols-1 gap-2 min-w-0 lg:max-h-[calc(100vh-18rem)] lg:overflow-y-auto lg:pr-1">
+            {shown.map((p) => (
+              <li key={p.id}><PostCard post={p} selected={p.id === selectedId} onSelect={() => setSelectedId(p.id)} /></li>
+            ))}
+          </ul>
+        </section>
         {selected ? (
           <Editor
             key={selected.id + selected.updated_at}
             post={selected}
             limitReached={false}
-            onUpdated={(u) => setPosts((list) => list.map((p) => (p.id === u.id ? u : p)))}
+            onUpdated={(u) => { setPosts((list) => list.map((p) => (p.id === u.id ? u : p))); onChanged(); }}
           />
         ) : (
-          <p className="text-slate-500">Choose a page to read or edit it, or approve all waiting pages at once.</p>
+          <div className="hidden lg:flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-24 text-slate-500">
+            <BookOpen className="w-8 h-8 text-slate-300" />
+            <p className="mt-3">Choose a page to read or edit it, or approve all waiting pages at once.</p>
+          </div>
         )}
       </div>
     </div>
