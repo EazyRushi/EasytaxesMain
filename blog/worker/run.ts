@@ -10,7 +10,7 @@
 
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
-import { checkDraft, MODEL, selectItems, writeDraft, type Candidate } from "./ai";
+import { checkDraft, MODEL, scoreItems, writeDraft, type Candidate } from "./ai";
 import { missingFacts } from "./facts";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
@@ -20,6 +20,7 @@ import { fetchArticleText } from "./text";
 const DRY_RUN = process.argv.includes("--dry-run");
 const MAX_POSTS = Number(process.env.MAX_POSTS_PER_RUN ?? 3);
 const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS ?? 7);
+const MIN_SCORE = Number(process.env.MIN_SCORE ?? 3);
 
 async function collect(): Promise<{ adapter: SourceAdapter; item: FoundItem }[]> {
   const cutoff = Date.now() - LOOKBACK_DAYS * 86400_000;
@@ -61,23 +62,29 @@ async function main() {
     const found = await collect();
     const sources = await sql`select key, name, reuse from sources where active`;
     const sourceInfo = new Map(sources.map((s) => [s.key as string, s as { key: string; name: string; reuse: "public-domain" | "summarize-and-link" }]));
-    const fresh: { id: number; adapter: SourceAdapter; item: FoundItem }[] = [];
+    const adapters = new Map<string, { adapter: SourceAdapter; item: FoundItem }>();
     for (const { adapter, item } of found) {
       if (!sourceInfo.has(adapter.key)) continue;
-      const rows = await sql`
+      adapters.set(item.url, { adapter, item });
+      await sql`
         insert into source_items (source_key, url, title, published_at, summary)
         values (${adapter.key}, ${item.url}, ${item.title.slice(0, 500)}, ${item.publishedAt?.toISOString() ?? null}, ${item.summary?.slice(0, 2000) ?? null})
-        on conflict (url) do nothing returning id`;
-      if (rows[0]) fresh.push({ id: rows[0].id as number, adapter, item });
+        on conflict (url) do nothing`;
     }
+
+    // Items still waiting (new now, or left over from an earlier run) that are still listed by their source.
+    const waiting = await sql`select id, url from source_items where status = 'new' order by fetched_at desc limit 60`;
+    const fresh = waiting
+      .filter((r) => adapters.has(r.url as string))
+      .map((r) => ({ id: r.id as number, ...adapters.get(r.url as string)! }));
     itemsFound = fresh.length;
-    console.log(`${itemsFound} new items`);
+    console.log(`${itemsFound} items to consider`);
     if (fresh.length === 0) {
       await sql`update runs set status = 'ok', finished_at = now() where id = ${runId}`;
       return;
     }
 
-    // 2. Pick the items worth writing about.
+    // 2. Score every item; keep the best few and record why the others were skipped.
     const candidates: Candidate[] = fresh.map(({ id, adapter, item }) => ({
       id,
       source: sourceInfo.get(adapter.key)!.name,
@@ -85,10 +92,18 @@ async function main() {
       published: item.publishedAt?.toISOString().slice(0, 10) ?? null,
       summary: item.summary,
     }));
-    const picks = await selectItems(candidates, MAX_POSTS);
+    const scores = await scoreItems(candidates);
+    const ranked = [...scores].sort((a, b) => b.score - a.score);
+    const picks = ranked.filter((s) => s.score >= MIN_SCORE).slice(0, MAX_POSTS);
     const pickedIds = new Set(picks.map((p) => p.id));
-    const skipped = fresh.filter((f) => !pickedIds.has(f.id)).map((f) => f.id);
-    if (skipped.length) await sql`update source_items set status = 'skipped' where id = any(${skipped})`;
+    for (const s of ranked) {
+      const title = fresh.find((f) => f.id === s.id)?.item.title ?? "";
+      console.log(`  ${pickedIds.has(s.id) ? "WRITE" : "skip "} ${s.score}/5 ${title.slice(0, 80)} — ${s.reason}`);
+      if (!pickedIds.has(s.id)) {
+        // Items that scored well but missed the per-run limit stay 'new' for the next run.
+        if (s.score < MIN_SCORE) await sql`update source_items set status = 'skipped', note = ${`${s.score}/5: ${s.reason}`.slice(0, 500)} where id = ${s.id}`;
+      }
+    }
 
     // 3. Write and check each pick. One failure doesn't stop the others.
     for (const pick of picks) {
@@ -96,7 +111,7 @@ async function main() {
       const { adapter, item } = entry;
       const info = sourceInfo.get(adapter.key)!;
       try {
-        await sql`update source_items set status = 'selected', note = ${pick.reason} where id = ${pick.id}`;
+        await sql`update source_items set status = 'selected', note = ${`${pick.score}/5: ${pick.reason}`.slice(0, 500)} where id = ${pick.id}`;
         const text = adapter.fullText ? await adapter.fullText(item) : await fetchArticleText(item.url);
         if (text.length < 300) throw new Error("source text too short to write from");
 

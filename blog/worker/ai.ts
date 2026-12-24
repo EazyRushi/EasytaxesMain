@@ -55,10 +55,18 @@ export interface Candidate {
 }
 
 const SelectionSchema = z.object({
-  selected: z.array(z.object({ id: z.number().int(), reason: z.string() })),
+  scores: z.array(
+    z.object({
+      id: z.number().int(),
+      score: z.number().int().describe("1 = irrelevant to these readers, 3 = useful to a meaningful group of them, 5 = most of them must act"),
+      reason: z.string().describe("One short sentence"),
+    }),
+  ),
 });
+export type ItemScore = z.infer<typeof SelectionSchema>["scores"][number];
 
-export async function selectItems(candidates: Candidate[], maxPosts: number) {
+/** Scores every candidate so the run can keep the best and record why the rest were skipped. */
+export async function scoreItems(candidates: Candidate[]): Promise<ItemScore[]> {
   const list = candidates
     .map((c) => `- id ${c.id} | ${c.source} | ${c.published ?? "date unknown"} | ${c.title}${c.summary ? ` — ${c.summary.slice(0, 300)}` : ""}`)
     .join("\n");
@@ -66,16 +74,17 @@ export async function selectItems(candidates: Candidate[], maxPosts: number) {
     effort: "medium",
     schema: SelectionSchema,
     system:
-      `${READERS}\n\nYou choose which new official announcements are worth a short explainer post on the Eazytaxes blog. ` +
-      "Pick items that change what these readers must do or pay: deadlines, new limits and thresholds, new or changed forms, " +
-      "filing relief, treaty changes, FBAR/FATCA/beneficial ownership reporting, rules for foreign-owned US entities, " +
-      "and bills that would significantly affect them. Skip routine items: personnel news, events, scam alerts without a " +
-      "rule change, purely internal agency matters, and items about narrow industries these readers rarely belong to. " +
-      `Choose at most ${maxPosts}. Choosing none is fine when nothing qualifies.`,
-    user: `New items found today:\n${list}\n\nReturn the ids worth a post, best first, each with a one-line reason.`,
+      `${READERS}\n\nYou rate new official announcements for an explainer post on the Eazytaxes blog. ` +
+      "Score high (4-5) anything that changes what these readers must file, pay, report or decide: deadlines, new limits and thresholds, " +
+      "new or changed forms, filing relief, new final or proposed rules on credits and deductions, treaty changes, FBAR/FATCA/beneficial " +
+      "ownership (BOI) reporting, rules for foreign-owned US entities, payroll and self-employment limits, and significant tax bills. " +
+      "Score 3 for items useful to a meaningful group of them (for example individual credits, state tax deadlines, India tax changes for NRIs). " +
+      "Score 1-2 for personnel news, events, enforcement statistics, scam alerts without a rule change, internal agency matters, " +
+      "and rules for narrow industries these readers rarely belong to. Rate every item.",
+    user: `New items:\n${list}\n\nReturn a score and reason for every id.`,
   });
   const valid = new Set(candidates.map((c) => c.id));
-  return result.selected.filter((s) => valid.has(s.id)).slice(0, maxPosts);
+  return result.scores.filter((s) => valid.has(s.id));
 }
 
 // 2. Writing ---------------------------------------------------------------------------------
