@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPosts } from "@/lib/blog-api";
-import { formatDate } from "@shared/blog";
+import { coverUrl, formatDate } from "@shared/blog";
 
 // Newest articles from the Eazytaxes blog, shown above the curated outside reading.
 function LatestPosts() {
@@ -26,6 +26,7 @@ function LatestPosts() {
               href={`/blog/${post.slug}`}
               className="group bg-white rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all border border-slate-100 hover:border-cyan-200 flex flex-col"
             >
+              <img src={post.image?.thumb ?? coverUrl(post.slug)} alt="" width={640} height={360} loading="lazy" className="w-full rounded-xl aspect-video object-cover mb-4" />
               <span className="text-xs font-semibold text-cyan-600 uppercase tracking-wider">{post.source_name}</span>
               <span className="text-lg font-bold text-slate-900 mt-2 group-hover:text-cyan-600 transition-colors">{post.title}</span>
               <span className="text-sm text-slate-600 mt-2 line-clamp-3">{post.description}</span>

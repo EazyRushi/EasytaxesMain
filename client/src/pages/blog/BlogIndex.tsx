@@ -5,7 +5,7 @@ import { ArrowRight, Calendar } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { fetchPosts } from "@/lib/blog-api";
-import { formatDate } from "@shared/blog";
+import { coverUrl, formatDate } from "@shared/blog";
 
 export default function BlogIndex() {
   const { data: posts, isLoading, isError } = useQuery({ queryKey: ["blog-posts"], queryFn: () => fetchPosts(30) });
@@ -50,6 +50,14 @@ export default function BlogIndex() {
                   href={`/blog/${post.slug}`}
                   className="group block bg-white rounded-2xl p-6 sm:p-8 shadow-lg hover:shadow-2xl transition-all border border-slate-100 hover:border-cyan-200"
                 >
+                  <img
+                    src={post.image?.thumb ?? coverUrl(post.slug)}
+                    alt=""
+                    width={640}
+                    height={360}
+                    loading="lazy"
+                    className="w-full rounded-xl aspect-video object-cover mb-5"
+                  />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold uppercase tracking-wider text-cyan-600">
                     <span>{post.source_name}</span>
                     <span className="flex items-center gap-1 text-slate-500 normal-case tracking-normal font-normal text-sm">

@@ -1,6 +1,6 @@
 // SQL used by the blog functions. Runs as the blog_web role.
 
-import type { CheckReport, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
+import type { CheckReport, PostImage, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
 import { extractFacts } from "../worker/facts";
 import { db, HttpError, type Env } from "./env";
 
@@ -16,7 +16,7 @@ function isoDates<T>(rows: Record<string, unknown>[]): T[] {
 export async function listPublished(env: Env, limit = 20, before?: string): Promise<PostListItem[]> {
   const sql = db(env);
   const rows = await sql`
-    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.published_at
+    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.image, p.published_at
     from posts p join sources s on s.key = p.source_key
     where p.status = 'published' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
     order by p.published_at desc
@@ -28,7 +28,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
   const sql = db(env);
   const rows = await sql`
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title,
-           s.name as source_name, p.disclaimer, p.sources, p.published_at, p.updated_at
+           s.name as source_name, p.disclaimer, p.sources, p.image, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.status = 'published'`;
   return isoDates<PublicPost>(rows)[0] ?? null;
@@ -36,7 +36,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
 
 const REVIEW_COLUMNS = `
   p.id, p.slug, p.title, p.description, p.body_md, p.tags, p.status, p.source_key, p.source_url,
-  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.topic_id, p.checks, p.checks_passed, p.model,
+  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.image, p.topic_id, p.checks, p.checks_passed, p.model,
   p.created_at, p.updated_at, p.reviewed_by, p.reviewed_at, p.review_note, p.published_at`;
 
 export async function listForReview(env: Env, statuses: PostStatus[]): Promise<ReviewPost[]> {
@@ -60,6 +60,8 @@ export async function getForReview(env: Env, id: string): Promise<ReviewPost> {
 }
 
 export interface PostEdit {
+  /** undefined = unchanged, null = remove the photo. */
+  image?: PostImage | null;
   title?: string;
   description?: string;
   body_md?: string;
@@ -96,6 +98,7 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
           body_md = coalesce(${edit.body_md ?? null}, body_md),
           slug = coalesce(${edit.slug ?? null}, slug),
           tags = coalesce(${edit.tags ?? null}::text[], tags),
+          image = case when ${edit.image !== undefined} then ${edit.image ? JSON.stringify(edit.image) : null}::jsonb else image end,
           checks = ${JSON.stringify(checks)}::jsonb,
           checks_passed = ${passes(checks)}
         where id = ${id}`,

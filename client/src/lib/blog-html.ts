@@ -2,7 +2,7 @@
 // get this markup; the React app then replaces it with the full page. Lives under client/src so
 // Tailwind keeps these class names in the CSS build.
 
-import { formatDate, renderMarkdown, type PostListItem, type PublicPost } from "../../../shared/blog";
+import { coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostListItem, type PublicPost } from "../../../shared/blog";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -25,6 +25,11 @@ const header = `<header class="border-b border-slate-100"><div class="${BLOG_CLA
 <a href="/" class="font-bold text-lg">eazytaxes Inc.</a>
 <nav class="flex gap-5 text-sm font-semibold"><a href="/blog">Blog</a><a href="/resources">Resources</a><a href="/contact">Contact</a></nav></div></header>`;
 
+/** Photo credit required by Unsplash: photographer and Unsplash, both linked with referral tags. */
+export function photoCreditHtml(img: PostImage) {
+  return `Photo by <a href="${esc(withUtm(img.author_url))}" rel="noopener">${esc(img.author)}</a> on <a href="${esc(withUtm("https://unsplash.com/"))}" rel="noopener">Unsplash</a>`;
+}
+
 /** The article's official sources; older posts only have the single source_url. */
 export function postSources(post: Pick<PublicPost, "sources" | "source_url" | "source_title">) {
   return post.sources?.length ? post.sources : [{ title: post.source_title, url: post.source_url }];
@@ -39,6 +44,11 @@ export function articleHtml(post: PublicPost): string {
 <p class="${c.eyebrow}">${esc(post.source_name)}</p>
 <h1 class="${c.title} mt-3">${esc(post.title)}</h1>
 <p class="${c.meta} mt-4">Published <time datetime="${esc(post.published_at)}">${formatDate(post.published_at)}</time> · Eazytaxes editorial team</p>
+${
+  post.image
+    ? `<figure class="mt-8"><img src="${esc(post.image.url)}" alt="${esc(post.image.alt || post.title)}" width="1600" height="900" class="w-full rounded-2xl aspect-video object-cover" /><figcaption class="text-xs text-slate-500 mt-2">${photoCreditHtml(post.image)}</figcaption></figure>`
+    : ""
+}
 <div class="${c.prose} mt-10">${renderMarkdown(post.body_md)}</div>
 <aside class="${c.sourceBox} mt-12"><p class="font-semibold">${postSources(post).length > 1 ? "Official sources" : "Official source"}</p>
 <ul class="mt-1 grid gap-1">${postSources(post)
@@ -56,6 +66,7 @@ export function listHtml(posts: PostListItem[]): string {
     ? posts
         .map(
           (p) => `<li><a href="/blog/${esc(p.slug)}" class="${c.card}">
+<img src="${esc(p.image?.thumb ?? coverUrl(p.slug))}" alt="" width="640" height="360" loading="lazy" class="w-full rounded-xl aspect-video object-cover mb-4" />
 <p class="${c.eyebrow}">${esc(p.source_name)} · ${formatDate(p.published_at)}</p>
 <h2 class="text-xl font-bold mt-2">${esc(p.title)}</h2>
 <p class="text-slate-600 mt-2">${esc(p.description)}</p></a></li>`,

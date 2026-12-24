@@ -11,6 +11,8 @@ export interface Env {
   REVIEWER_EMAILS: string;
   /** Optional: most posts that may be published per day (default 2). */
   MAX_PUBLISH_PER_DAY?: string;
+  /** Optional: Unsplash access key, for changing an article's photo on the approval screen. */
+  UNSPLASH_ACCESS_KEY?: string;
   ASSETS: { fetch: (input: Request | string | URL) => Promise<Response> };
 }
 

@@ -1,6 +1,7 @@
 import { handle, json, HttpError, type PagesContext } from "../../../../../../blog/server/env";
 import { requireReviewer } from "../../../../../../blog/server/auth";
 import { editPost, getForReview, postHistory, type PostEdit } from "../../../../../../blog/server/queries";
+import { isValidImage, registerDownload } from "../../../../../../blog/server/unsplash";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -43,6 +44,13 @@ export const onRequestPatch = ({ request, env, params }: PagesContext<"id">) =>
         throw new HttpError(400, "Tags must be a list of short words.");
       }
       edit.tags = (body.tags as string[]).map((t) => t.trim()).filter(Boolean).slice(0, 8);
+    }
+    if (body.image !== undefined) {
+      if (body.image !== null && !isValidImage(body.image)) throw new HttpError(400, "That photo isn't a valid Unsplash photo.");
+      edit.image = body.image as PostEdit["image"];
+      // Unsplash asks to be told when a photo is chosen.
+      const dl = (body as { download_location?: unknown }).download_location;
+      if (edit.image && typeof dl === "string" && env.UNSPLASH_ACCESS_KEY) await registerDownload(dl, env.UNSPLASH_ACCESS_KEY);
     }
     try {
       return json({ post: await editPost(env, params.id, edit, reviewer) });

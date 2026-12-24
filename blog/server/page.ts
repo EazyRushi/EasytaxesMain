@@ -14,6 +14,8 @@ export interface PageHead {
   schemas: object[];
   publishedAt?: string;
   modifiedAt?: string;
+  /** Absolute URL of the social preview image (defaults to the logo). */
+  image?: string;
 }
 
 function headHtml(h: PageHead) {
@@ -27,8 +29,9 @@ function headHtml(h: PageHead) {
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:title" content="${esc(h.title)}" />`,
     `<meta property="og:description" content="${esc(h.description)}" />`,
-    `<meta property="og:image" content="${SITE_URL}/logo.jpg" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    `<meta property="og:image" content="${h.image ?? `${SITE_URL}/logo.jpg`}" />`,
+    ...(h.image ? [`<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`] : []),
+    `<meta name="twitter:card" content="${h.image ? "summary_large_image" : "summary"}" />`,
   ];
   if (h.publishedAt) tags.push(`<meta property="article:published_time" content="${esc(h.publishedAt)}" />`);
   if (h.modifiedAt) tags.push(`<meta property="article:modified_time" content="${esc(h.modifiedAt)}" />`);

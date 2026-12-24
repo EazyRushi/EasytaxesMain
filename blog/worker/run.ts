@@ -13,6 +13,7 @@ import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
 import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft } from "./ai";
 import { matchFacts } from "./facts";
 import { findDuplicate } from "./similar";
+import { registerDownload, searchPhotos, stripDownload } from "../server/unsplash";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
 import type { FoundItem, SourceAdapter } from "./sources/types";
@@ -99,16 +100,35 @@ async function main() {
       const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, args.sourceText);
       const passed = ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0;
 
+      // A matching photo from Unsplash, not reused from recent articles. Optional: skipped without a key.
+      let image = null;
+      const unsplashKey = process.env.UNSPLASH_ACCESS_KEY;
+      if (unsplashKey && draft.image_query) {
+        try {
+          const used = new Set(
+            (await sql`select image->>'id' as id from posts where image is not null and created_at > now() - interval '120 days'`).map((r) => r.id as string),
+          );
+          const choice = (await searchPhotos(draft.image_query, unsplashKey)).find((p) => !used.has(p.id));
+          if (choice) {
+            await registerDownload(choice.download_location, unsplashKey);
+            image = stripDownload(choice);
+          }
+        } catch (err) {
+          console.warn(`photo search failed for "${draft.image_query}": ${(err as Error).message}`);
+        }
+      }
+
       let slug = slugify(draft.title);
       const taken = await sql`select slug from posts where slug like ${slug + "%"}`;
       if (taken.some((r) => r.slug === slug)) slug = `${slug}-${new Date().toISOString().slice(0, 10)}`;
 
       const [post] = await sql`
         insert into posts (slug, title, description, body_md, tags, status, source_item_id, topic_id, source_key,
-                           source_url, source_title, sources, disclaimer, checks, checks_passed, model)
+                           source_url, source_title, sources, image, disclaimer, checks, checks_passed, model)
         values (${slug}, ${draft.title.slice(0, 200)}, ${draft.description.slice(0, 320)}, ${draft.body_markdown},
                 ${draft.tags.slice(0, 5).map((t) => t.toLowerCase())}, ${passed ? "draft" : "held"}, ${args.sourceItemId}, ${args.topicId},
                 ${args.sourceKey}, ${args.sourceUrl}, ${args.sourceTitle.slice(0, 500)}, ${JSON.stringify(args.sources)}::jsonb,
+                ${image ? JSON.stringify(image) : null}::jsonb,
                 ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code })}::jsonb, ${passed}, ${MODEL})
         returning id`;
       await sql`insert into post_events (post_id, action, actor, note) values (${post.id}, 'created', 'worker', ${passed ? null : "held by checks"})`;

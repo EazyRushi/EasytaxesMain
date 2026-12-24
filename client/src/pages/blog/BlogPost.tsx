@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/not-found";
 import { fetchPost } from "@/lib/blog-api";
 import { BLOG_CLASSES, postSources } from "@/lib/blog-html";
-import { formatDate, renderMarkdown } from "@shared/blog";
+import { formatDate, renderMarkdown, withUtm } from "@shared/blog";
 
 export default function BlogPost() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -45,6 +45,17 @@ export default function BlogPost() {
             <p className={`${BLOG_CLASSES.meta} mt-4`}>
               Published <time dateTime={post.published_at}>{formatDate(post.published_at)}</time> · Eazytaxes editorial team
             </p>
+
+            {post.image && (
+              <figure className="mt-8">
+                <img src={post.image.url} alt={post.image.alt || post.title} width={1600} height={900} className="w-full rounded-2xl aspect-video object-cover" />
+                <figcaption className="text-xs text-slate-500 mt-2">
+                  Photo by{" "}
+                  <a href={withUtm(post.image.author_url)} target="_blank" rel="noopener" className="underline">{post.image.author}</a> on{" "}
+                  <a href={withUtm("https://unsplash.com/")} target="_blank" rel="noopener" className="underline">Unsplash</a>
+                </figcaption>
+              </figure>
+            )}
 
             <div className={`${BLOG_CLASSES.prose} mt-10`} dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body_md) }} />
 

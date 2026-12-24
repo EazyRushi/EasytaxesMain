@@ -2,6 +2,21 @@
 
 import { Marked, type Tokens } from "marked";
 
+/** A credited Unsplash photo. Unsplash's terms require hotlinking their URL and crediting the photographer. */
+export interface PostImage {
+  id: string;
+  url: string;
+  thumb: string;
+  alt: string;
+  author: string;
+  author_url: string;
+  page_url: string;
+}
+
+export const UNSPLASH_UTM = "utm_source=eazytaxes&utm_medium=referral";
+export const withUtm = (url: string) => `${url}${url.includes("?") ? "&" : "?"}${UNSPLASH_UTM}`;
+export const coverUrl = (slugOrId: string) => `/blog/cover/${slugOrId}.png`;
+
 export type FactKind = "date" | "amount" | "form" | "percent" | "section" | "citation";
 
 export type PostStatus = "draft" | "held" | "published" | "rejected";
@@ -18,6 +33,7 @@ export interface PublicPost {
   disclaimer: string;
   /** All official pages the article is based on (evergreen articles can cite several). */
   sources: { title: string; url: string }[];
+  image: PostImage | null;
   published_at: string;
   updated_at: string;
 }
@@ -44,6 +60,7 @@ export interface PostListItem {
   description: string;
   tags: string[];
   source_name: string;
+  image: PostImage | null;
   published_at: string;
 }
 

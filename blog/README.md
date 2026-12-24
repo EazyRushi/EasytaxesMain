@@ -25,6 +25,7 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 | Not only news: terms, problems, solutions, comparisons | `topics` table (migration 002), seeded from `blog/topics/seed.ts`; reviewers add or retire topics on the Topics tab; every topic is written only from 1-3 official pages, with the same quoted-fact checks |
 | Sitemap updates on publish; AI search crawlers allowed | `functions/sitemap.xml.ts` lists pages + published posts live; robots.txt names OAI-SearchBot and Claude-SearchBot |
 | No duplicate articles | Claude scores items against titles of the last 60 days of articles; `blog/worker/similar.ts` also skips near-identical titles (news and topics) |
+| Images on every article | `functions/blog/cover/[file].ts` draws a branded 1200x630 cover per article (social preview, card image); the worker adds a matching Unsplash photo (credited, hotlinked, download registered) when `UNSPLASH_ACCESS_KEY` is set; reviewers change or remove it on the approval screen |
 | No automated backlinks | The worker only writes drafts on eazytaxes.com; it never posts or links anywhere else |
 | Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
 | A failed run publishes nothing and sends an alert | `run.ts` records the failure in `runs` and emails reviewers |
@@ -46,12 +47,15 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
    - `REVIEWER_EMAILS` = comma-separated reviewer emails
    - `VITE_NEON_AUTH_URL` = same Neon Auth URL (used at build time by the approval screen)
 6. **GitHub** → repository Settings → Secrets and variables → Actions:
-   - Secrets: `BLOG_DB_URL_WORKER`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `REVIEWER_EMAILS`, optional `CONGRESS_API_KEY` (free from api.data.gov)
+   - Secrets: `BLOG_DB_URL_WORKER`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `REVIEWER_EMAILS`, optional `CONGRESS_API_KEY` (free from api.data.gov) and `UNSPLASH_ACCESS_KEY`
    - Variables (optional): `ALERT_FROM` (a sender on a domain verified in Resend), `MAX_POSTS_PER_RUN`
 7. **Evergreen topics.** `psql "$OWNER_URL" -f blog/db/migrations/002_evergreen_topics.sql`, then
    `BLOG_DB_URL=<blog_web url> pnpm tsx blog/topics/seed.ts --write` (checks every source URL first).
 8. **Duplicate check.** `psql "$OWNER_URL" -f blog/db/migrations/003_worker_reads_titles.sql` (worker may read titles, not article text).
-9. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
+9. **Images.** `psql "$OWNER_URL" -f blog/db/migrations/004_post_images.sql`. For photos, create a free app at
+   unsplash.com/developers and add its Access Key as `UNSPLASH_ACCESS_KEY` in GitHub secrets and Cloudflare Pages (Secret).
+   Covers work without it.
+10. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
 
 ## Running locally
 

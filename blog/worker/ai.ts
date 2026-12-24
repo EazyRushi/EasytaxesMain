@@ -99,6 +99,9 @@ const DraftSchema = z.object({
   description: z.string().describe("One or two sentences for Google and the post card, under 160 characters"),
   tags: z.array(z.string()).describe("2 to 5 short lowercase topic tags"),
   body_markdown: z.string().describe("The article body in Markdown, starting with a short intro paragraph"),
+  image_query: z
+    .string()
+    .describe("2 to 4 words for a stock photo search that suits the article, concrete and visual (e.g. 'tax documents desk', 'small business owner laptop'). No brand names, flags of specific countries, or text."),
 });
 export type Draft = z.infer<typeof DraftSchema>;
 

@@ -30,6 +30,7 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
       type: "article",
       publishedAt: post.published_at,
       modifiedAt: post.updated_at,
+      image: `${SITE_URL}/blog/cover/${post.slug}.png`,
       schemas: [
         {
           "@context": "https://schema.org",
@@ -42,6 +43,7 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
           dateModified: post.updated_at,
           author: ORG_REF,
           publisher: { ...ORG_REF, logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.jpg` } },
+          image: [`${SITE_URL}/blog/cover/${post.slug}.png`, ...(post.image ? [post.image.url] : [])],
           isBasedOn: post.source_url,
           citation: { "@type": "CreativeWork", name: post.source_title, url: post.source_url },
           keywords: post.tags.join(", "),
