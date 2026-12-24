@@ -2,7 +2,8 @@
 // get this markup; the React app then replaces it with the full page. Lives under client/src so
 // Tailwind keeps these class names in the CSS build.
 
-import { coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostListItem, type PublicPost } from "../../../shared/blog";
+import { BASICS_CATEGORIES, coverUrl, formatDate, renderMarkdown, withUtm, type BasicsListItem, type BasicsPage, type PostImage, type PostListItem, type PublicPost } from "../../../shared/blog";
+import { servicePage } from "../../../blog/basics/services";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -79,4 +80,39 @@ export function listHtml(posts: PostListItem[]): string {
 <h1 class="${c.title} mt-3">US tax updates, explained</h1>
 <p class="text-lg text-slate-600 mt-4">Plain-English summaries of new IRS, Treasury and state tax guidance, each linked to its official source and reviewed by our team.</p>
 <ul class="mt-10 grid gap-5">${items}</ul></main></div>`;
+}
+
+// Basics pages -----------------------------------------------------------------------------------
+
+export function basicsArticleHtml(page: BasicsPage): string {
+  const c = BLOG_CLASSES;
+  const m = page.meta;
+  return `<div class="${c.page}">${header}
+<main class="${c.container} py-12 sm:py-16">
+<nav class="${c.meta} mb-6"><a href="/">Home</a> / <a href="/basics">Basics</a></nav>
+<article>
+<p class="${c.eyebrow}">${esc(m.category)}</p>
+<h1 class="${c.title} mt-3">${esc(page.title)}</h1>
+<p class="${c.meta} mt-4">Facts checked ${formatDate(m.facts_checked)}${m.reviewer_name ? ` · Reviewed by ${esc(m.reviewer_name)}` : ""}</p>
+<div class="${c.prose} mt-10">${renderMarkdown(page.body_md)}</div>
+<div class="mt-12 text-center"><p class="text-lg font-bold">Need help with this?</p>
+<a href="${servicePage(m.service_link)}" class="${c.cta} mt-4">${esc(m.service_link)}</a></div>
+</article></main></div>`;
+}
+
+export function basicsIndexHtml(pages: BasicsListItem[]): string {
+  const c = BLOG_CLASSES;
+  const groups = BASICS_CATEGORIES.map((cat) => {
+    const items = pages.filter((p) => p.meta.category === cat);
+    if (!items.length) return "";
+    return `<section class="mt-12"><h2 class="text-2xl font-black">${esc(cat)}</h2><ul class="mt-5 grid gap-4 sm:grid-cols-2">${items
+      .map((p) => `<li><a href="/basics/${esc(p.slug)}" class="${c.card}"><h3 class="font-bold">${esc(p.title)}</h3><p class="text-sm text-slate-600 mt-2">${esc(p.description)}</p></a></li>`)
+      .join("")}</ul></section>`;
+  }).join("");
+  return `<div class="${c.page}">${header}
+<main class="max-w-5xl mx-auto px-5 sm:px-6 py-12 sm:py-16">
+<p class="${c.eyebrow}">Eazytaxes basics</p>
+<h1 class="${c.title} mt-3">US tax basics, explained</h1>
+<p class="text-lg text-slate-600 mt-4">Plain-English guides to the US tax questions our clients ask most, with links to the official sources.</p>
+${groups}</main></div>`;
 }

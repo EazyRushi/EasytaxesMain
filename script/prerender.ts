@@ -118,7 +118,7 @@ export async function prerender() {
   // Only these paths run Cloudflare functions; everything else is served straight from static files.
   await writeFile(
     path.join(OUT, "_routes.json"),
-    JSON.stringify({ version: 1, include: ["/api/*", "/blog", "/blog/*", "/sitemap.xml"], exclude: [] }, null, 2) + "\n",
+    JSON.stringify({ version: 1, include: ["/api/*", "/blog", "/blog/*", "/basics", "/basics/*", "/sitemap.xml"], exclude: [] }, null, 2) + "\n",
   );
 
   await writeFile(

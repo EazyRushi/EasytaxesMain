@@ -22,7 +22,7 @@ import {
 import { coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
 
 type PostTab = "waiting" | "published" | "rejected";
-type Tab = PostTab | "topics";
+type Tab = PostTab | "topics" | "basics";
 const TAB_STATUSES: Record<PostTab, PostStatus[]> = {
   waiting: ["draft", "held"],
   published: ["published"],
@@ -88,7 +88,7 @@ export default function BlogReview() {
   }, [checkAccess]);
 
   const loadPosts = useCallback(async () => {
-    if (tab === "topics") return;
+    if (tab === "topics" || tab === "basics") return;
     const { posts } = await api<{ posts: ReviewPost[] }>(`/api/blog/review/posts?status=${TAB_STATUSES[tab].join(",")}`);
     setPosts(posts);
     setSelectedId((id) => (id && posts.some((p) => p.id === id) ? id : posts[0]?.id ?? null));
@@ -103,10 +103,10 @@ export default function BlogReview() {
   const onUpdated = (post: ReviewPost) => {
     if (post.status === "published") setQuota((q) => ({ ...q, used: q.used + 1 }));
     setPosts((list) => {
-      const stillInTab = tab !== "topics" && TAB_STATUSES[tab].includes(post.status);
+      const stillInTab = tab !== "topics" && tab !== "basics" && TAB_STATUSES[tab].includes(post.status);
       return stillInTab ? list.map((p) => (p.id === post.id ? post : p)) : list.filter((p) => p.id !== post.id);
     });
-    if (tab === "topics" || !TAB_STATUSES[tab].includes(post.status)) setSelectedId(null);
+    if (tab === "topics" || tab === "basics" || !TAB_STATUSES[tab].includes(post.status)) setSelectedId(null);
   };
 
   if (phase === "loading") return <Shell><p className="text-slate-500">Checking your sign-in…</p></Shell>;
@@ -150,7 +150,7 @@ export default function BlogReview() {
       )}
 
       <div className="flex gap-2 mb-5" role="tablist">
-        {(["waiting", "published", "rejected", "topics"] as Tab[]).map((t) => (
+        {(["waiting", "published", "rejected", "basics", "topics"] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
@@ -160,7 +160,7 @@ export default function BlogReview() {
               tab === t ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            {{ waiting: "Waiting for review", published: "Published", rejected: "Rejected", topics: "Topics" }[t]}
+            {{ waiting: "Waiting for review", published: "Published", rejected: "Rejected", basics: "Basics", topics: "Topics" }[t]}
           </button>
         ))}
       </div>
@@ -172,6 +172,8 @@ export default function BlogReview() {
 
       {tab === "topics" ? (
         <TopicsPanel />
+      ) : tab === "basics" ? (
+        <BasicsPanel />
       ) : (
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
         <ul className="grid gap-2">
@@ -539,6 +541,18 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
               ))}
             </ul>
           )}
+          {(post.checks.quality?.weak_phrases.length ?? 0) > 0 && (
+            <div className="text-sm text-amber-800 mt-2">
+              <p className="font-semibold">Wording that suggests the full source wasn't used:</p>
+              <ul className="list-disc ml-5">{post.checks.quality!.weak_phrases.map((w, n) => <li key={n}>“{w}”</li>)}</ul>
+            </div>
+          )}
+          {(post.checks.quality?.missing_essentials.length ?? 0) > 0 && (
+            <p className="text-sm text-amber-800 mt-2">This rule change doesn't say: {post.checks.quality!.missing_essentials.join(", ")}.</p>
+          )}
+          {post.kind === "basics" && post.checks.basics && (
+            <p className="text-sm text-slate-700 mt-2">Written and fact-checked by the editorial team on {post.checks.basics.facts_checked}.</p>
+          )}
           {unverified.length > 0 && (
             <p className="text-sm text-amber-800 mt-2">Added in edits, not verified: {unverified.map((f) => f.value).join(", ")}</p>
           )}
@@ -832,6 +846,85 @@ function PhotoCard({ post, busy, onSave }: { post: ReviewPost; busy: boolean; on
           {results.length > 0 && <p className="text-xs text-slate-500">Photos from Unsplash. The photographer is credited under the photo automatically.</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Basics pages: permanent guides from the editorial team. Approve one at a time or all at once. */
+function BasicsPanel() {
+  const { toast } = useToast();
+  const [posts, setPosts] = useState<ReviewPost[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    api<{ posts: ReviewPost[] }>("/api/blog/review/basics")
+      .then((d) => setPosts(d.posts))
+      .catch((e) => toast({ title: "Couldn't load basics pages", description: e.message, variant: "destructive" }));
+  }, [toast]);
+  useEffect(load, [load]);
+
+  const waiting = posts.filter((p) => p.status === "draft" || p.status === "held");
+  const selected = posts.find((p) => p.id === selectedId) ?? null;
+
+  const approveAll = async () => {
+    setBusy(true);
+    try {
+      const d = await api<{ published: number; posts: ReviewPost[] }>("/api/blog/review/basics", { method: "POST", body: JSON.stringify({}) });
+      setPosts(d.posts);
+      toast({ title: `${d.published} basics pages published`, description: "An approval with your name and the time was recorded for each page." });
+    } catch (err) {
+      toast({ title: "That didn't work", description: (err as Error).message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-5">
+      <div className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-700">
+          <b>{posts.length - waiting.length}</b> of {posts.length} basics pages are live. Basics pages don't count towards the daily limit.
+        </p>
+        {waiting.length > 0 &&
+          (confirming ? (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-700">Publish all {waiting.length} with your approval recorded on each?</span>
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={busy} onClick={approveAll}>Yes, publish all</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
+            </div>
+          ) : (
+            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setConfirming(true)}>Approve all {waiting.length} waiting</Button>
+          ))}
+      </div>
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
+        <ul className="grid gap-2 max-h-[80vh] overflow-y-auto pr-1">
+          {posts.map((p) => (
+            <li key={p.id}>
+              <button
+                onClick={() => setSelectedId(p.id)}
+                className={`w-full text-left rounded-xl border p-3 transition ${p.id === selectedId ? "border-cyan-400 bg-cyan-50/40" : "border-slate-200 hover:border-slate-300"}`}
+              >
+                <span className={`inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${STATUS_STYLE[p.status]}`}>{p.status}</span>
+                <span className="block font-semibold text-slate-900 mt-1.5 leading-snug text-sm">{p.title}</span>
+                <span className="block text-xs text-slate-500 mt-0.5">{p.meta.category}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {selected ? (
+          <Editor
+            key={selected.id + selected.updated_at}
+            post={selected}
+            limitReached={false}
+            onUpdated={(u) => setPosts((list) => list.map((p) => (p.id === u.id ? u : p)))}
+          />
+        ) : (
+          <p className="text-slate-500">Choose a page to read or edit it, or approve all waiting pages at once.</p>
+        )}
+      </div>
     </div>
   );
 }

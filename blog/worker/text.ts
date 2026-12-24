@@ -68,7 +68,8 @@ export async function fetchPdfText(url: string): Promise<string> {
   return text.replace(/[ \t]+/g, " ").trim();
 }
 
-export const clip = (text: string, maxChars = 60000) =>
+// 300,000 characters (~75k tokens) covers full Federal Register rules; the old 60,000 cut off applicability sections.
+export const clip = (text: string, maxChars = 300000) =>
   text.length > maxChars ? `${text.slice(0, maxChars)}\n\n[Source text truncated for length.]` : text;
 
 /** Inner HTML of the first element whose opening tag matches classOrId (e.g. 'field--name-body'). */
@@ -101,7 +102,7 @@ export async function fetchPage(url: string, contentClass?: string): Promise<{ t
     .replace(/\s*\|\s*(Internal Revenue Service|LII.*|FinCEN.*|FTB.*)$/i, "")
     .trim();
   const section = contentClass ? sectionByClass(raw, contentClass) : null;
-  return { title, text: clip(htmlToText(section ?? raw), 40000) };
+  return { title, text: clip(htmlToText(section ?? raw), 200000) };
 }
 
 /** Full text of one item page, trimmed to a size the model handles comfortably. */

@@ -1,7 +1,8 @@
 // SQL used by the blog functions. Runs as the blog_web role.
 
-import type { CheckReport, PostImage, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
+import type { BasicsListItem, BasicsPage, CheckReport, PostImage, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
 import { extractFacts } from "../worker/facts";
+import { weakPhrases } from "../worker/quality";
 import { db, HttpError, type Env } from "./env";
 
 // The Neon driver returns timestamps as Date objects; the API and HTML expect ISO strings.
@@ -18,7 +19,7 @@ export async function listPublished(env: Env, limit = 20, before?: string): Prom
   const rows = await sql`
     select p.slug, p.title, p.description, p.tags, s.name as source_name, p.image, p.published_at
     from posts p join sources s on s.key = p.source_key
-    where p.status = 'published' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
+    where p.status = 'published' and p.kind = 'blog' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
     order by p.published_at desc
     limit ${Math.min(Math.max(limit, 1), 50)}`;
   return isoDates<PostListItem>(rows);
@@ -30,21 +31,21 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title,
            s.name as source_name, p.disclaimer, p.sources, p.image, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
-    where p.slug = ${slug} and p.status = 'published'`;
+    where p.slug = ${slug} and p.status = 'published' and p.kind = 'blog'`;
   return isoDates<PublicPost>(rows)[0] ?? null;
 }
 
 const REVIEW_COLUMNS = `
   p.id, p.slug, p.title, p.description, p.body_md, p.tags, p.status, p.source_key, p.source_url,
-  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.image, p.topic_id, p.checks, p.checks_passed, p.model,
+  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.image, p.kind, p.meta, p.topic_id, p.checks, p.checks_passed, p.model,
   p.created_at, p.updated_at, p.reviewed_by, p.reviewed_at, p.review_note, p.published_at`;
 
-export async function listForReview(env: Env, statuses: PostStatus[]): Promise<ReviewPost[]> {
+export async function listForReview(env: Env, statuses: PostStatus[], kind: "blog" | "basics" = "blog"): Promise<ReviewPost[]> {
   const sql = db(env);
   const rows = await sql.query(
     `select ${REVIEW_COLUMNS} from posts p join sources s on s.key = p.source_key
-     where p.status = any($1) order by p.created_at desc limit 100`,
-    [statuses],
+     where p.status = any($1) and p.kind = $2 order by ${kind === "basics" ? "p.title" : "p.created_at desc"} limit 100`,
+    [statuses, kind],
   );
   return isoDates<ReviewPost>(rows);
 }
@@ -80,6 +81,8 @@ const passes = (checks: CheckReport) =>
   (checks.ai?.issues.length ?? 0) === 0 &&
   (checks.code?.missing.length ?? 1) === 0 &&
   (checks.unverified_edits?.length ?? 0) === 0 &&
+  (checks.quality?.weak_phrases.length ?? 0) === 0 &&
+  (checks.quality?.missing_essentials.length ?? 0) === 0 &&
   !checks.error;
 
 export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: string) {
@@ -89,7 +92,14 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
   }
   // An edit can introduce a date, amount, form or section the source was never checked for.
   const text = [edit.title ?? current.title, edit.description ?? current.description, edit.body_md ?? current.body_md].join("\n");
-  const checks: CheckReport = { ...current.checks, unverified_edits: unverifiedFacts(current.checks, text) };
+  const checks: CheckReport =
+    current.kind === "basics"
+      ? current.checks
+      : {
+          ...current.checks,
+          unverified_edits: unverifiedFacts(current.checks, text),
+          quality: { weak_phrases: weakPhrases(text), missing_essentials: current.checks.quality?.missing_essentials ?? [] },
+        };
   const sql = db(env);
   await sql.transaction([
     sql`update posts set
@@ -100,7 +110,7 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
           tags = coalesce(${edit.tags ?? null}::text[], tags),
           image = case when ${edit.image !== undefined} then ${edit.image ? JSON.stringify(edit.image) : null}::jsonb else image end,
           checks = ${JSON.stringify(checks)}::jsonb,
-          checks_passed = ${passes(checks)}
+          checks_passed = ${current.kind === "basics" ? true : passes(checks)}
         where id = ${id}`,
     sql`insert into post_events (post_id, action, actor) values (${id}, 'edited', ${reviewer})`,
   ]);
@@ -116,7 +126,7 @@ export async function publishedToday(env: Env): Promise<number> {
   const sql = db(env);
   const [row] = await sql`
     select count(*)::int as n from posts
-    where status = 'published'
+    where status = 'published' and kind = 'blog'
       and published_at >= (date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
   return row.n as number;
 }
@@ -132,14 +142,15 @@ export async function decide(env: Env, id: string, decision: Decision, reviewer:
     if (!current.checks_passed && !note) {
       throw new HttpError(400, "Some facts aren't matched to a quote from the source. Check them against the source, then add a note saying so.");
     }
-    const limit = publishLimit(env);
+    // Basics pages are permanent reference pages: no daily limit.
+    const limit = current.kind === "basics" ? 1_000_000 : publishLimit(env);
     // The lock makes the daily limit hold even if two reviewers approve at the same moment.
     const [, updated] = await sql.transaction([
       sql`select pg_advisory_xact_lock(4242)`,
       sql`update posts set status = 'published', reviewed_by = ${reviewer}, reviewed_at = now(),
             review_note = ${note}, published_at = now()
           where id = ${id}
-            and (select count(*) from posts where status = 'published'
+            and (select count(*) from posts where status = 'published' and kind = ${current.kind}
                    and published_at >= (date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')) < ${limit}
           returning id`,
     ]);
@@ -199,4 +210,37 @@ export async function setTopicStatus(env: Env, id: number, status: "queued" | "r
   const sql = db(env);
   await sql`update topics set status = ${status}, priority = coalesce(${priority ?? null}::int, priority) where id = ${id}`;
   return listTopics(env);
+}
+
+// Basics pages ----------------------------------------------------------------------------------
+
+export async function listBasics(env: Env): Promise<BasicsListItem[]> {
+  const sql = db(env);
+  return isoDates<BasicsListItem>(
+    await sql`select slug, title, description, meta from posts where kind = 'basics' and status = 'published' order by title`,
+  );
+}
+
+export async function getBasics(env: Env, slug: string): Promise<BasicsPage | null> {
+  const sql = db(env);
+  const rows = await sql`
+    select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title, s.name as source_name,
+           p.disclaimer, p.sources, p.image, p.meta, p.published_at, p.updated_at
+    from posts p join sources s on s.key = p.source_key
+    where p.slug = ${slug} and p.kind = 'basics' and p.status = 'published'`;
+  return isoDates<BasicsPage>(rows)[0] ?? null;
+}
+
+/** Publishes every basics page waiting for review, recording the reviewer and time for each one. */
+export async function approveAllBasics(env: Env, reviewer: string, note: string | null): Promise<number> {
+  const sql = db(env);
+  const waiting = await sql`select id from posts where kind = 'basics' and status in ('draft', 'held')`;
+  for (const row of waiting) {
+    await sql.transaction([
+      sql`update posts set status = 'published', reviewed_by = ${reviewer}, reviewed_at = now(), review_note = ${note}, published_at = now()
+          where id = ${row.id} and kind = 'basics'`,
+      sql`insert into post_events (post_id, action, actor, note) values (${row.id}, 'published', ${reviewer}, ${note})`,
+    ]);
+  }
+  return waiting.length;
 }

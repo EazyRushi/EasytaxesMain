@@ -1,5 +1,5 @@
 import type { PagesContext } from "../blog/server/env";
-import { listPublished } from "../blog/server/queries";
+import { listBasics, listPublished } from "../blog/server/queries";
 import { PUBLIC_PAGES, canonicalUrl, SITE_URL } from "../client/src/lib/seo";
 
 // GET /sitemap.xml — every public page plus every published article, generated per request so a
@@ -14,6 +14,10 @@ export async function onRequestGet({ env }: PagesContext) {
   try {
     for (const post of await listPublished(env, 50)) {
       urls.push(`  <url><loc>${SITE_URL}/blog/${post.slug}</loc><lastmod>${post.published_at.slice(0, 10)}</lastmod><priority>0.7</priority></url>`);
+    }
+    urls.push(`  <url><loc>${SITE_URL}/basics</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`);
+    for (const page of await listBasics(env)) {
+      urls.push(`  <url><loc>${SITE_URL}/basics/${page.slug}</loc><lastmod>${page.meta.facts_checked}</lastmod><priority>0.8</priority></url>`);
     }
   } catch (err) {
     // If the blog database is unreachable, still serve the site pages.

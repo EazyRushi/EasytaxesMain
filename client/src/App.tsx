@@ -36,6 +36,8 @@ import JobApplication from "@/pages/JobApplication";
 import Blog from "@/pages/Blog";
 import BlogIndex from "@/pages/blog/BlogIndex";
 import BlogPost from "@/pages/blog/BlogPost";
+import BasicsIndex from "@/pages/blog/BasicsIndex";
+import BasicsArticle from "@/pages/blog/BasicsArticle";
 // The approval screen pulls in the sign-in SDK, so it loads only when opened.
 const BlogReview = lazy(() => import("@/pages/blog/BlogReview"));
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
@@ -74,6 +76,8 @@ function Router() {
       <Route path="/resources" component={Blog} />
       <Route path="/blog" component={BlogIndex} />
       <Route path="/blog/:slug" component={BlogPost} />
+      <Route path="/basics" component={BasicsIndex} />
+      <Route path="/basics/:slug" component={BasicsArticle} />
       <Route path="/blog-review">
         <Suspense fallback={null}>
           <BlogReview />

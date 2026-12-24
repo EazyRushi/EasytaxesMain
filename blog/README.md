@@ -26,6 +26,9 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 | Sitemap updates on publish; AI search crawlers allowed | `functions/sitemap.xml.ts` lists pages + published posts live; robots.txt names OAI-SearchBot and Claude-SearchBot |
 | No duplicate articles | Claude scores items against titles of the last 60 days of articles; `blog/worker/similar.ts` also skips near-identical titles (news and topics) |
 | Images on every article | `functions/blog/cover/[file].ts` draws a branded 1200x630 cover per article (social preview, card image); the worker adds a matching Unsplash photo (credited, hotlinked, download registered) when `UNSPLASH_ACCESS_KEY` is set; reviewers change or remove it on the approval screen |
+| Full source read; no hedging; rule changes complete | Sources are read up to 300,000 characters; drafts containing "excerpt", "not stated", "does not address" (and similar) are held; the checker holds rule changes that don't say who is affected, which tax years and from what date |
+| House style and internal links | Writer follows the basics articles' style; links key terms to 1-2 live basics guides (`blog/basics/link-map.json`), official sources and one service page; `blog/worker/links.ts` removes any other link and adds "Read next" |
+| Basics pages | 41 permanent guides under /basics/ (`blog/basics/articles`), imported with `blog/basics/import.ts`, approved on the Basics tab (approval recorded per page), in the sitemap, outside the daily limit |
 | No automated backlinks | The worker only writes drafts on eazytaxes.com; it never posts or links anywhere else |
 | Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
 | A failed run publishes nothing and sends an alert | `run.ts` records the failure in `runs` and emails reviewers |
@@ -55,7 +58,9 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 9. **Images.** `psql "$OWNER_URL" -f blog/db/migrations/004_post_images.sql`. For photos, create a free app at
    unsplash.com/developers and add its Access Key as `UNSPLASH_ACCESS_KEY` in GitHub secrets and Cloudflare Pages (Secret).
    Covers work without it.
-10. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
+10. **Basics pages.** `psql "$OWNER_URL" -f blog/db/migrations/005_basics_pages.sql`, then
+    `BLOG_DB_URL=<owner url> pnpm tsx blog/basics/import.ts --write`, then approve them on the approval screen's Basics tab.
+11. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
 
 ## Running locally
 

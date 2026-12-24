@@ -10,9 +10,14 @@
 
 import { neon } from "@neondatabase/serverless";
 import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
-import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft } from "./ai";
+import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft, type LinkTarget } from "./ai";
 import { matchFacts } from "./facts";
 import { findDuplicate } from "./similar";
+import { addReadNext, sanitizeLinks } from "./links";
+import { weakPhrases } from "./quality";
+import { readFileSync } from "fs";
+import path from "path";
+import { servicePage } from "../basics/services";
 import { registerDownload, searchPhotos, stripDownload } from "../server/unsplash";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
@@ -96,9 +101,22 @@ async function main() {
       topicId: number | null;
     }) => {
       const { draft } = args;
+      // Links: keep only official sources, live guides and service pages; add Read next for the guides used.
+      const linked = sanitizeLinks(draft.body_markdown, { sourceUrls: args.sources.map((s) => s.url), basics: basicsTitles, servicePaths });
+      if (linked.removed.length) console.log(`  removed ${linked.removed.length} link(s) not on the allowed list`);
+      draft.body_markdown = addReadNext(linked.markdown, [...linked.basicsLinked, ...(draft.related_basics ?? [])], basicsTitles);
+
       const ai = await checkDraft(draft, args.sourceText, args.isBill);
       const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, args.sourceText);
-      const passed = ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0;
+      // Hold drafts that hedge about the source, and rule changes missing who, which tax years or from when.
+      const e = ai.essentials;
+      const missing_essentials = e?.is_rule_change
+        ? [!e.who_is_affected && "who is affected", !e.tax_years && "which tax years", !e.applies_from && "from what date"].filter(Boolean) as string[]
+        : [];
+      const quality = { weak_phrases: weakPhrases(`${draft.description}\n${draft.body_markdown}`), missing_essentials };
+      const passed =
+        ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0 &&
+        quality.weak_phrases.length === 0 && quality.missing_essentials.length === 0;
 
       // A matching photo from Unsplash, not reused from recent articles. Optional: skipped without a key.
       let image = null;
@@ -129,7 +147,7 @@ async function main() {
                 ${draft.tags.slice(0, 5).map((t) => t.toLowerCase())}, ${passed ? "draft" : "held"}, ${args.sourceItemId}, ${args.topicId},
                 ${args.sourceKey}, ${args.sourceUrl}, ${args.sourceTitle.slice(0, 500)}, ${JSON.stringify(args.sources)}::jsonb,
                 ${image ? JSON.stringify(image) : null}::jsonb,
-                ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code })}::jsonb, ${passed}, ${MODEL})
+                ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code, quality })}::jsonb, ${passed}, ${MODEL})
         returning id`;
       await sql`insert into post_events (post_id, action, actor, note) values (${post.id}, 'created', 'worker', ${passed ? null : "held by checks"})`;
       drafts.push({ title: draft.title, held: !passed });
@@ -142,6 +160,21 @@ async function main() {
     const existing = (
       await sql`select title from posts where status <> 'rejected' and created_at > now() - interval '60 days' order by created_at desc limit 200`
     ).map((r) => r.title as string);
+    // Basics guides that are live, with their link-map entries, for internal links in every draft.
+    const linkMap = JSON.parse(readFileSync(path.join(import.meta.dirname, "../basics/link-map.json"), "utf8")) as {
+      slug: string; title: string; primary_keyword: string; link_when_news_is_about: string; service: string;
+    }[];
+    const liveBasics = new Set(
+      (await sql`select slug from posts where kind = 'basics' and status = 'published'`).map((r) => r.slug as string),
+    );
+    const linkTargets: LinkTarget[] = linkMap
+      .map((e) => ({ ...e, slug: e.slug.replace(/^\/basics\//, "") }))
+      .filter((e) => liveBasics.has(e.slug))
+      .map((e) => ({ slug: e.slug, title: e.title, about: e.link_when_news_is_about, keyword: e.primary_keyword, service: e.service, servicePath: servicePage(e.service) }));
+    const basicsTitles = new Map(linkTargets.map((t) => [t.slug, t.title]));
+    const servicePaths = [...new Set(["/ustax", "/tax-resolution", "/assurance-soc2", "/cfo-advisory", "/valuations", "/us-formation"])];
+    console.log(`${linkTargets.length} live basics guides available for links`);
+
     if (fresh.length > 0) {
       const candidates: Candidate[] = fresh.map(({ id, adapter, item }) => ({
         id,
@@ -187,6 +220,7 @@ async function main() {
           reuse: info.reuse,
           isBill: Boolean(adapter.isBill),
           text,
+          links: linkTargets,
         });
         await saveDraft({
           draft,
@@ -235,6 +269,7 @@ async function main() {
           angle: t.angle as string | null,
           reuse: info.reuse,
           sources: pages,
+          links: linkTargets,
         });
         await saveDraft({
           draft,

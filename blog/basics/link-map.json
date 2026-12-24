@@ -1,0 +1,659 @@
+[
+  {
+    "slug": "/basics/us-tax-residency",
+    "category": "International tax",
+    "title": "Are You a US Tax Resident? Green Card and 183-Day Rule",
+    "primary_keyword": "substantial presence test",
+    "related_keywords": [
+      "US tax resident",
+      "183 day rule US",
+      "resident alien vs nonresident alien",
+      "H1B resident alien for tax",
+      "F1 student tax residency",
+      "closer connection exception"
+    ],
+    "link_when_news_is_about": "Visas, green cards, days in the US",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/first-year-h1b-tax-return",
+    "category": "International tax",
+    "title": "First H-1B Tax Return: Dual Status, Spouse and ITIN",
+    "primary_keyword": "first year H1B tax return",
+    "related_keywords": [
+      "dual status tax return",
+      "first year choice",
+      "H1B file jointly with spouse in India",
+      "married nonresident spouse",
+      "F1 to H1B tax return",
+      "6013(g) election"
+    ],
+    "link_when_news_is_about": "H-1B rules, visa changes, filing season, standard deduction",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/itin-h4-spouse",
+    "category": "International tax",
+    "title": "ITIN for H-4 Spouse and Parents: How to Apply",
+    "primary_keyword": "ITIN for H4 spouse",
+    "related_keywords": [
+      "how to apply for ITIN from India",
+      "Form W-7",
+      "ITIN processing time",
+      "ITIN for dependent parents",
+      "certifying acceptance agent",
+      "ITIN vs SSN"
+    ],
+    "link_when_news_is_about": "ITIN rules, Form W-7, filing season",
+    "service": "ITIN application"
+  },
+  {
+    "slug": "/basics/indian-income-us-tax-return",
+    "category": "International tax",
+    "title": "Indian Income on a US Tax Return: NRI Guide",
+    "primary_keyword": "Indian income on US tax return",
+    "related_keywords": [
+      "foreign tax credit India",
+      "Form 1116 India",
+      "India US DTAA",
+      "NRI double taxation",
+      "rental income India US tax",
+      "Indian dividends US tax"
+    ],
+    "link_when_news_is_about": "India-US tax treaty, foreign tax credit, Indian budget",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/nre-nro-fcnr-us-tax",
+    "category": "International tax",
+    "title": "NRE, NRO and FCNR Accounts: US Tax for NRIs",
+    "primary_keyword": "is NRE interest taxable in US",
+    "related_keywords": [
+      "NRE vs NRO account",
+      "NRO interest TDS",
+      "FCNR deposit US tax",
+      "NRE FD interest US tax return",
+      "NRI bank account US tax"
+    ],
+    "link_when_news_is_about": "RBI rules, NRI deposits, interest rates, bank TDS",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/fbar",
+    "category": "International tax",
+    "title": "FBAR Filing for NRIs: Indian Accounts, Deadline, Penalty",
+    "primary_keyword": "FBAR filing",
+    "related_keywords": [
+      "FBAR for NRI",
+      "FinCEN Form 114",
+      "FBAR deadline",
+      "FBAR penalty",
+      "FBAR Indian accounts",
+      "is PPF reported on FBAR",
+      "joint account FBAR",
+      "late FBAR"
+    ],
+    "link_when_news_is_about": "Foreign accounts, FinCEN, FBAR deadlines, FBAR court cases",
+    "service": "FBAR filing"
+  },
+  {
+    "slug": "/basics/form-8938-fatca",
+    "category": "International tax",
+    "title": "Form 8938 (FATCA) vs FBAR: Limits for Indians in the US",
+    "primary_keyword": "Form 8938",
+    "related_keywords": [
+      "FATCA reporting",
+      "Form 8938 vs FBAR",
+      "Form 8938 threshold",
+      "FATCA India NRI",
+      "specified foreign financial assets",
+      "EPF Form 8938"
+    ],
+    "link_when_news_is_about": "FATCA, foreign assets, IRS international notices",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/pfic-indian-mutual-funds",
+    "category": "International tax",
+    "title": "PFIC Rules for Indian Mutual Funds: Form 8621 Guide",
+    "primary_keyword": "PFIC Indian mutual funds",
+    "related_keywords": [
+      "Form 8621",
+      "PFIC tax India",
+      "SIP US tax",
+      "ELSS PFIC",
+      "sell mutual funds before moving to US",
+      "mark to market election PFIC",
+      "ULIP PFIC"
+    ],
+    "link_when_news_is_about": "Mutual funds, SIPs, Form 8621, Indian markets",
+    "service": "PFIC and Form 8621"
+  },
+  {
+    "slug": "/basics/foreign-earned-income-exclusion",
+    "category": "International tax",
+    "title": "Foreign Earned Income Exclusion 2026: Dubai and India",
+    "primary_keyword": "foreign earned income exclusion 2026",
+    "related_keywords": [
+      "FEIE limit 2026",
+      "Form 2555",
+      "physical presence test 330 days",
+      "US citizen working in Dubai tax",
+      "green card holder living abroad taxes",
+      "FEIE vs foreign tax credit"
+    ],
+    "link_when_news_is_about": "Working abroad, yearly inflation limits, UAE tax",
+    "service": "US expat tax filing"
+  },
+  {
+    "slug": "/basics/sell-property-india-us-tax",
+    "category": "International tax",
+    "title": "Selling Property in India: US Tax for NRIs",
+    "primary_keyword": "selling property in India US tax",
+    "related_keywords": [
+      "NRI property sale tax",
+      "capital gains on Indian property US return",
+      "TDS on NRI property sale",
+      "inherited property India US tax",
+      "repatriate money from India to US"
+    ],
+    "link_when_news_is_about": "Indian property, capital gains rules, Indian budget, TDS",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/form-3520-foreign-gifts",
+    "category": "International tax",
+    "title": "Form 3520: Gifts and Inheritance From Parents in India",
+    "primary_keyword": "Form 3520",
+    "related_keywords": [
+      "gift from parents in India US tax",
+      "foreign gift tax US",
+      "inheritance from India US tax",
+      "receiving money from India to USA tax",
+      "Form 3520 penalty",
+      "foreign gift over $100,000"
+    ],
+    "link_when_news_is_about": "Family gifts, estates, Form 3520, LRS and remittance rules",
+    "service": "Foreign gift reporting"
+  },
+  {
+    "slug": "/basics/us-llc-from-india",
+    "category": "International tax",
+    "title": "How to Open a US LLC From India: Tax, EIN and RBI Rules",
+    "primary_keyword": "open US LLC from India",
+    "related_keywords": [
+      "US company registration from India",
+      "EIN without SSN",
+      "Wyoming LLC non resident",
+      "Delaware LLC from India",
+      "RBI ODI rules US LLC",
+      "US LLC tax for Indian resident"
+    ],
+    "link_when_news_is_about": "Company formation, state fees, RBI overseas investment rules",
+    "service": "US company formation"
+  },
+  {
+    "slug": "/basics/form-5472-foreign-owned-llc",
+    "category": "International tax",
+    "title": "Form 5472 for Foreign-Owned LLCs: Deadline and Penalty",
+    "primary_keyword": "Form 5472",
+    "related_keywords": [
+      "foreign owned single member LLC tax filing",
+      "pro forma 1120",
+      "Form 5472 penalty",
+      "Form 5472 deadline 2027",
+      "Wyoming LLC non resident tax",
+      "do I need to file Form 5472 with no income"
+    ],
+    "link_when_news_is_about": "Non-US founders, LLC penalties, BOI",
+    "service": "Form 5472 filing"
+  },
+  {
+    "slug": "/basics/llc-or-c-corporation",
+    "category": "International tax",
+    "title": "LLC vs C Corp for Non-US Founders: Tax and Investors",
+    "primary_keyword": "LLC vs C corp for non residents",
+    "related_keywords": [
+      "US company for Indian founders",
+      "Delaware C corp from India",
+      "LLC to C corp conversion",
+      "S corp nonresident",
+      "C corp dividend tax India"
+    ],
+    "link_when_news_is_about": "Startups, corporate tax, Delaware, funding",
+    "service": "US company formation"
+  },
+  {
+    "slug": "/basics/streamlined-filing-procedures",
+    "category": "International tax",
+    "title": "Streamlined Filing Procedures: Fix Missed FBARs and Returns",
+    "primary_keyword": "streamlined filing compliance procedures",
+    "related_keywords": [
+      "streamlined foreign offshore procedures",
+      "streamlined domestic offshore procedures",
+      "missed FBAR",
+      "late FBAR",
+      "non-willful certification",
+      "Form 14653",
+      "Form 14654",
+      "unfiled US tax returns abroad"
+    ],
+    "link_when_news_is_about": "Late filing, IRS relief, penalties",
+    "service": "Streamlined filing"
+  },
+  {
+    "slug": "/basics/section-89a-401k-ira-india",
+    "category": "International tax",
+    "title": "Moving Back to India: 401(k), IRA, Section 89A and Form 40",
+    "primary_keyword": "Section 89A",
+    "related_keywords": [
+      "Form 10EE",
+      "Section 158 Income Tax Act 2025",
+      "Form 40 income tax",
+      "moving back to India 401k",
+      "returning NRI tax",
+      "RNOR status 401k",
+      "IRA tax in India",
+      "Roth IRA India tax"
+    ],
+    "link_when_news_is_about": "Returning NRIs, Indian tax law changes, 401(k) and IRA rules",
+    "service": "Returning NRI tax planning"
+  },
+  {
+    "slug": "/basics/small-business-tax-deductions",
+    "category": "US business, individual tax and assurance",
+    "title": "Small Business Tax Deductions 2026: What You Can Claim",
+    "primary_keyword": "small business tax deductions 2026",
+    "related_keywords": [
+      "business expenses you can write off",
+      "section 179 2026",
+      "100% bonus depreciation",
+      "business meals deduction",
+      "LLC tax write offs"
+    ],
+    "link_when_news_is_about": "Business tax rules, depreciation, filing season",
+    "service": "Business tax filing"
+  },
+  {
+    "slug": "/basics/how-llcs-are-taxed",
+    "category": "US business, individual tax and assurance",
+    "title": "How Is an LLC Taxed? Single, Multi-Member, S and C",
+    "primary_keyword": "how is an LLC taxed",
+    "related_keywords": [
+      "single member LLC taxes",
+      "multi member LLC taxes",
+      "LLC taxed as S corp",
+      "LLC owner draw",
+      "Form 8832",
+      "LLC tax return due date"
+    ],
+    "link_when_news_is_about": "Business formation, entity choice, LLC rules",
+    "service": "Business tax filing"
+  },
+  {
+    "slug": "/basics/s-corp-election",
+    "category": "US business, individual tax and assurance",
+    "title": "S Corp Election: When It Saves Tax and When It Does Not",
+    "primary_keyword": "S corp election",
+    "related_keywords": [
+      "LLC vs S corp tax savings",
+      "reasonable salary S corp",
+      "Form 2553 deadline",
+      "late S corp election",
+      "when to elect S corp",
+      "S corp payroll"
+    ],
+    "link_when_news_is_about": "S corporations, reasonable compensation, payroll tax",
+    "service": "Entity planning"
+  },
+  {
+    "slug": "/basics/self-employment-tax",
+    "category": "US business, individual tax and assurance",
+    "title": "Self-Employment Tax 2026: Rates, Example and Savings",
+    "primary_keyword": "self employment tax 2026",
+    "related_keywords": [
+      "self employment tax rate",
+      "freelancer taxes",
+      "1099 tax calculator",
+      "Schedule SE",
+      "Social Security wage base 2027",
+      "how to reduce self employment tax"
+    ],
+    "link_when_news_is_about": "Social Security limits, freelancers, gig work",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/quarterly-estimated-taxes",
+    "category": "US business, individual tax and assurance",
+    "title": "Quarterly Estimated Taxes 2027: Due Dates and Safe Harbor",
+    "primary_keyword": "quarterly estimated taxes 2027",
+    "related_keywords": [
+      "estimated tax due dates",
+      "safe harbor estimated tax",
+      "1040-ES",
+      "estimated tax penalty",
+      "how to calculate quarterly taxes"
+    ],
+    "link_when_news_is_about": "Estimated tax dates, IRS interest rates",
+    "service": "Tax planning"
+  },
+  {
+    "slug": "/basics/qbi-deduction",
+    "category": "US business, individual tax and assurance",
+    "title": "QBI Deduction 2026: 20% Off Business Income Explained",
+    "primary_keyword": "QBI deduction 2026",
+    "related_keywords": [
+      "qualified business income deduction",
+      "section 199A",
+      "SSTB",
+      "pass through deduction",
+      "Form 8995",
+      "QBI income limits 2026"
+    ],
+    "link_when_news_is_about": "Pass-through deduction, small business tax law",
+    "service": "Business tax filing"
+  },
+  {
+    "slug": "/basics/business-tax-deadlines",
+    "category": "US business, individual tax and assurance",
+    "title": "Business Tax Deadlines 2027: Full US Calendar",
+    "primary_keyword": "business tax deadlines 2027",
+    "related_keywords": [
+      "when are business taxes due",
+      "S corp tax deadline 2027",
+      "1065 due date 2027",
+      "1099 deadline 2027",
+      "tax calendar 2027",
+      "Form 7004 deadline"
+    ],
+    "link_when_news_is_about": "Filing season, due dates, disaster extensions",
+    "service": "Business tax filing"
+  },
+  {
+    "slug": "/basics/1099-nec-rules",
+    "category": "US business, individual tax and assurance",
+    "title": "1099-NEC Rules: New $2,000 Limit for 2026 Payments",
+    "primary_keyword": "1099-NEC 2026",
+    "related_keywords": [
+      "1099 threshold $2,000",
+      "who gets a 1099",
+      "1099 for LLC",
+      "1099 deadline 2027",
+      "W-9 form contractor",
+      "1099 for foreign contractor"
+    ],
+    "link_when_news_is_about": "1099 rules, information reporting, contractors",
+    "service": "Payroll and 1099 filing"
+  },
+  {
+    "slug": "/basics/contractor-or-employee",
+    "category": "US business, individual tax and assurance",
+    "title": "Contractor or Employee? IRS Test and 1099 vs W-2 Rules",
+    "primary_keyword": "independent contractor vs employee",
+    "related_keywords": [
+      "1099 vs W-2",
+      "worker misclassification",
+      "IRS common law test",
+      "Form SS-8",
+      "hiring remote workers abroad US company"
+    ],
+    "link_when_news_is_about": "Worker classification, labor rules, gig economy",
+    "service": "Payroll and compliance"
+  },
+  {
+    "slug": "/basics/payroll-taxes-for-employers",
+    "category": "US business, individual tax and assurance",
+    "title": "Payroll Taxes for Employers: 941, 940, W-2 and Deposits",
+    "primary_keyword": "payroll taxes for employers",
+    "related_keywords": [
+      "Form 941",
+      "Form 940",
+      "payroll tax deposit schedule",
+      "how much does an employee cost",
+      "W-2 deadline",
+      "FUTA tax",
+      "first employee checklist"
+    ],
+    "link_when_news_is_about": "Payroll tax, wage base, tips and overtime rules",
+    "service": "Payroll"
+  },
+  {
+    "slug": "/basics/sales-tax-nexus",
+    "category": "US business, individual tax and assurance",
+    "title": "Sales Tax Nexus 2026: State Limits for Online Sellers",
+    "primary_keyword": "sales tax nexus 2026",
+    "related_keywords": [
+      "economic nexus thresholds by state",
+      "do I need to collect sales tax",
+      "sales tax for online sellers",
+      "Amazon FBA sales tax",
+      "SaaS sales tax",
+      "foreign seller US sales tax"
+    ],
+    "link_when_news_is_about": "State sales tax changes, e-commerce, marketplaces",
+    "service": "Sales tax registration and filing"
+  },
+  {
+    "slug": "/basics/foreign-qualification",
+    "category": "US business, individual tax and assurance",
+    "title": "Foreign Qualification: Registering Your LLC in Another State",
+    "primary_keyword": "foreign qualification",
+    "related_keywords": [
+      "register LLC in another state",
+      "do I need to register my LLC in my state",
+      "certificate of authority",
+      "Delaware LLC doing business in California",
+      "doing business in another state"
+    ],
+    "link_when_news_is_about": "State registration, annual reports, remote work",
+    "service": "Business registration"
+  },
+  {
+    "slug": "/basics/delaware-franchise-tax",
+    "category": "US business, individual tax and assurance",
+    "title": "Delaware Franchise Tax: How to Lower an $85,000 Bill",
+    "primary_keyword": "Delaware franchise tax",
+    "related_keywords": [
+      "Delaware franchise tax calculator",
+      "assumed par value capital method",
+      "Delaware annual report due date",
+      "Delaware LLC tax $400",
+      "startup franchise tax too high"
+    ],
+    "link_when_news_is_about": "Delaware law, startup compliance, state fees",
+    "service": "Delaware compliance"
+  },
+  {
+    "slug": "/basics/bookkeeping-basics",
+    "category": "US business, individual tax and assurance",
+    "title": "Small Business Bookkeeping Basics: A Monthly Checklist",
+    "primary_keyword": "small business bookkeeping basics",
+    "related_keywords": [
+      "monthly bookkeeping checklist",
+      "cash vs accrual accounting",
+      "QuickBooks cleanup",
+      "bank reconciliation",
+      "how long to keep business records",
+      "catch up bookkeeping"
+    ],
+    "link_when_news_is_about": "Small business finance, accounting software",
+    "service": "Bookkeeping"
+  },
+  {
+    "slug": "/basics/fractional-cfo",
+    "category": "US business, individual tax and assurance",
+    "title": "What Is a Fractional CFO? Cost, Role and When You Need One",
+    "primary_keyword": "fractional CFO",
+    "related_keywords": [
+      "what does a fractional CFO do",
+      "outsourced CFO",
+      "CFO services for startups",
+      "bookkeeper vs controller vs CFO",
+      "13 week cash flow forecast"
+    ],
+    "link_when_news_is_about": "Startup finance, funding, small business planning",
+    "service": "CFO advisory"
+  },
+  {
+    "slug": "/basics/audit-review-compilation",
+    "category": "US business, individual tax and assurance",
+    "title": "Audit vs Review vs Compilation: Which Do You Need?",
+    "primary_keyword": "audit vs review vs compilation",
+    "related_keywords": [
+      "reviewed financial statements",
+      "do I need an audit",
+      "compiled financial statements",
+      "audited financial statements for investors",
+      "audit preparation checklist"
+    ],
+    "link_when_news_is_about": "Audit standards, lending requirements, startup funding",
+    "service": "Assurance"
+  },
+  {
+    "slug": "/basics/soc-2-type-1-vs-type-2",
+    "category": "US business, individual tax and assurance",
+    "title": "SOC 2 Type 1 vs Type 2: Timeline, Cost Drivers, Steps",
+    "primary_keyword": "SOC 2 Type 1 vs Type 2",
+    "related_keywords": [
+      "what is SOC 2",
+      "SOC 2 for startups",
+      "SOC 2 timeline",
+      "SOC 2 checklist",
+      "trust services criteria",
+      "SOC 2 readiness assessment"
+    ],
+    "link_when_news_is_about": "Data security, SOC 2 criteria, AI and SaaS compliance",
+    "service": "SOC 2 and assurance"
+  },
+  {
+    "slug": "/basics/rd-tax-credit-section-174",
+    "category": "US business, individual tax and assurance",
+    "title": "R&D Tax Credit and Section 174A for Startups 2026",
+    "primary_keyword": "R&D tax credit startups",
+    "related_keywords": [
+      "section 174A",
+      "section 174 foreign R&D 15 years",
+      "payroll tax offset R&D credit",
+      "Form 6765",
+      "software development tax deduction",
+      "R&D credit for software companies"
+    ],
+    "link_when_news_is_about": "R&D tax rules, startup tax, software companies",
+    "service": "R&D tax credit"
+  },
+  {
+    "slug": "/basics/home-office-vehicle-deduction",
+    "category": "US business, individual tax and assurance",
+    "title": "Home Office and Vehicle Deduction 2026: Rules and Rates",
+    "primary_keyword": "home office deduction 2026",
+    "related_keywords": [
+      "standard mileage rate 2026",
+      "simplified home office deduction",
+      "vehicle deduction self employed",
+      "mileage log",
+      "actual expense vs standard mileage"
+    ],
+    "link_when_news_is_about": "Mileage rates, remote work, self-employed tax",
+    "service": "Business tax filing"
+  },
+  {
+    "slug": "/basics/tax-extension-late-penalties",
+    "category": "US business, individual tax and assurance",
+    "title": "Tax Extension and Late Filing Penalties 2027 Explained",
+    "primary_keyword": "tax extension 2027",
+    "related_keywords": [
+      "late filing penalty",
+      "failure to file penalty",
+      "Form 4868",
+      "IRS payment plan",
+      "first time penalty abatement",
+      "what happens if I file taxes late"
+    ],
+    "link_when_news_is_about": "Filing season, IRS penalties and interest, payment plans",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/irs-notice-cp2000",
+    "category": "US business, individual tax and assurance",
+    "title": "Got an IRS Notice? CP2000, CP14 and What to Do First",
+    "primary_keyword": "IRS notice CP2000",
+    "related_keywords": [
+      "CP14 notice",
+      "CP504 notice",
+      "IRS letter what to do",
+      "respond to IRS notice",
+      "IRS audit letter",
+      "fake IRS letter"
+    ],
+    "link_when_news_is_about": "IRS notices, enforcement, tax scams",
+    "service": "IRS notice response"
+  },
+  {
+    "slug": "/basics/standard-vs-itemized-deductions",
+    "category": "US business, individual tax and assurance",
+    "title": "Standard vs Itemized Deductions 2026 and 2027",
+    "primary_keyword": "standard deduction 2026",
+    "related_keywords": [
+      "standard deduction 2027",
+      "itemized deductions",
+      "SALT deduction cap 2026",
+      "mortgage interest deduction",
+      "no tax on tips",
+      "senior deduction $6,000",
+      "charitable deduction 2026"
+    ],
+    "link_when_news_is_about": "Inflation adjustments, SALT, tips and overtime, tax law changes",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/rental-property-taxes",
+    "category": "US business, individual tax and assurance",
+    "title": "Rental Property Taxes: Income, Depreciation and Losses",
+    "primary_keyword": "rental property taxes",
+    "related_keywords": [
+      "rental income tax deductions",
+      "depreciation rental property 27.5 years",
+      "passive loss $25,000",
+      "Schedule E",
+      "sell rental property tax",
+      "Airbnb taxes"
+    ],
+    "link_when_news_is_about": "Real estate, landlords, short-term rentals",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/stock-options-rsu-tax",
+    "category": "US business, individual tax and assurance",
+    "title": "RSU, ISO, NSO and ESPP Tax: Guide for Tech Employees",
+    "primary_keyword": "RSU tax",
+    "related_keywords": [
+      "how are RSUs taxed",
+      "ISO vs NSO tax",
+      "ESPP tax",
+      "AMT on ISO exercise",
+      "RSU withholding 22%",
+      "stock options tax startup",
+      "83(b) election",
+      "RSU cost basis"
+    ],
+    "link_when_news_is_about": "Tech stock, IPOs, employee equity, AMT",
+    "service": "Individual US tax filing"
+  },
+  {
+    "slug": "/basics/crypto-taxes",
+    "category": "US business, individual tax and assurance",
+    "title": "Crypto Taxes 2026: Rules, 1099-DA and Common Mistakes",
+    "primary_keyword": "crypto taxes 2026",
+    "related_keywords": [
+      "Form 1099-DA",
+      "how is crypto taxed",
+      "is swapping crypto taxable",
+      "staking tax",
+      "crypto cost basis",
+      "Form 8949 crypto",
+      "unreported crypto"
+    ],
+    "link_when_news_is_about": "Digital assets, 1099-DA, IRS crypto rules",
+    "service": "Individual US tax filing"
+  }
+]

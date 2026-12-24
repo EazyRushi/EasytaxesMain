@@ -64,8 +64,33 @@ export interface PostListItem {
   published_at: string;
 }
 
+export interface BasicsMeta {
+  category: string;
+  primary_keyword: string;
+  related_keywords: string[];
+  service_link: string;
+  related: string[];
+  facts_checked: string;
+  reviewer_name: string | null;
+}
+
+export interface BasicsPage extends PublicPost {
+  meta: BasicsMeta;
+}
+
+export interface BasicsListItem {
+  slug: string;
+  title: string;
+  description: string;
+  meta: BasicsMeta;
+}
+
+export const BASICS_CATEGORIES = ["International tax", "US business, individual tax and assurance"] as const;
+
 export interface ReviewPost extends Omit<PublicPost, "published_at"> {
   id: string;
+  kind: "blog" | "basics";
+  meta: Partial<BasicsMeta>;
   topic_id: number | null;
   status: PostStatus;
   source_key: string;
@@ -88,6 +113,10 @@ export interface CheckReport {
     /** Every fact in the draft with the source sentence it matched (null = no match, draft held). */
     facts?: { kind: FactKind; value: string; quote: string | null }[];
   };
+  /** Wording that signals the writer didn't read the whole source, and missing essentials of a rule change. */
+  quality?: { weak_phrases: string[]; missing_essentials: string[] };
+  /** Basics pages are written and fact-checked by the editorial team. */
+  basics?: { facts_checked: string };
   /** Facts a reviewer added while editing that aren't in the verified list. */
   unverified_edits?: { kind: FactKind; value: string }[];
   error?: string;

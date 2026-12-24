@@ -1,0 +1,30 @@
+// Maps the service names used in the basics articles and link-map.json to the website's service pages.
+export const SERVICE_PAGES: Record<string, string> = {
+  "Individual US tax filing": "/ustax",
+  "Business tax filing": "/ustax",
+  "ITIN application": "/ustax",
+  "FBAR filing": "/ustax",
+  "PFIC and Form 8621": "/ustax",
+  "US expat tax filing": "/ustax",
+  "Foreign gift reporting": "/ustax",
+  "Form 5472 filing": "/ustax",
+  "Returning NRI tax planning": "/ustax",
+  "Tax planning": "/ustax",
+  "R&D tax credit": "/ustax",
+  "Payroll and 1099 filing": "/ustax",
+  "Payroll and compliance": "/ustax",
+  Payroll: "/ustax",
+  "Sales tax registration and filing": "/ustax",
+  "Streamlined filing": "/tax-resolution",
+  "IRS notice response": "/tax-resolution",
+  "US company formation": "/us-formation",
+  "Business registration": "/us-formation",
+  "Delaware compliance": "/us-formation",
+  "Entity planning": "/us-formation",
+  Assurance: "/assurance-soc2",
+  "SOC 2 and assurance": "/assurance-soc2",
+  "CFO advisory": "/cfo-advisory",
+  Bookkeeping: "/cfo-advisory",
+};
+
+export const servicePage = (name: string) => SERVICE_PAGES[name] ?? "/contact";
