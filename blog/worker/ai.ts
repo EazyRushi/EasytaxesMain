@@ -35,16 +35,20 @@ export interface LinkTarget {
   servicePath: string;
 }
 
+const REFERENCE_INSTRUCTIONS =
+  "\n\nContext links: for up to 3 important terms a reader may not know that none of our guides covers, link the first mention to a clear explainer page, " +
+  "preferring government pages (irs.gov, ssa.gov, fincen.gov, uscis.gov, sba.gov, consumerfinance.gov, law.cornell.edu) and otherwise English Wikipedia. " +
+  "Use only page addresses you are confident exist; every outside link is opened and removed if it doesn't load. Never link to other tax firms, blogs or forums.";
+
 function linkInstructions(targets: LinkTarget[]) {
-  if (!targets.length) return "";
-  return (
+  if (!targets.length) return REFERENCE_INSTRUCTIONS;
+  return REFERENCE_INSTRUCTIONS + (
     "\n\nInternal links: our basics guides are listed below. Choose the 1 or 2 most relevant to this article and link a key term to each on its first mention, " +
     "using the exact URL. Also link the matching service once, naturally, to its URL. Use keywords naturally; never repeat them to fill space, and never link the same page twice. " +
     "Return the chosen guide slugs in related_basics.\n" +
     targets
       .map((t) => `- https://eazytaxes.com/basics/${t.slug} | ${t.title} | link when about: ${t.about} | keyword: ${t.keyword} | service: ${t.service} -> https://eazytaxes.com${t.servicePath}`)
-      .join("\n")
-  );
+      .join("\n"));
 }
 
 async function ask<T>(opts: {
@@ -234,7 +238,10 @@ const CheckSchema = z.object({
   essentials: z.object({
     is_rule_change: z.boolean().describe("True if the article reports a new, changed or proposed rule, limit or deadline"),
     who_is_affected: z.string().nullable().describe("Who the draft says is affected, or null if the draft doesn't say"),
-    tax_years: z.string().nullable().describe("Which tax years the draft says the rule covers, or null if the draft doesn't say"),
+    tax_years: z
+      .string()
+      .nullable()
+      .describe("Which tax years the draft says the rule covers; 'not applicable' if the rule isn't tied to tax years (e.g. a reporting deadline); null if it is tied to tax years and the draft doesn't say"),
     applies_from: z.string().nullable().describe("The date the draft says the rule takes effect or applies from, or null if the draft doesn't say"),
   }),
 });

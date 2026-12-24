@@ -71,3 +71,7 @@ test("CFR and U.S.C. title numbers are not sections", () => {
   const facts = extractFacts("Under 31 U.S.C. § 5318(a)(7) and 31 C.F.R. § 1010.970, relief applies.");
   assert.deepEqual(facts.filter((f) => f.kind === "section").map((f) => f.value).sort(), ["1010.970", "5318"]);
 });
+
+test("plural form names count as the form", () => {
+  assert.deepEqual(extractFacts("Collect W-9s and file 1099-NECs.").map((f) => f.value).sort(), ["1099-nec", "w-9"]);
+});

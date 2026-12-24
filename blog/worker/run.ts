@@ -13,7 +13,7 @@ import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
 import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft, type LinkTarget } from "./ai";
 import { matchFacts } from "./facts";
 import { findDuplicate } from "./similar";
-import { addReadNext, sanitizeLinks } from "./links";
+import { addReadNext, factCheckText, sanitizeLinks, verifyExternalLinks } from "./links";
 import { weakPhrases } from "./quality";
 import { readFileSync } from "fs";
 import path from "path";
@@ -104,16 +104,23 @@ async function main() {
       // Links: keep only official sources, live guides and service pages; add Read next for the guides used.
       const linked = sanitizeLinks(draft.body_markdown, { sourceUrls: args.sources.map((s) => s.url), basics: basicsTitles, servicePaths });
       if (linked.removed.length) console.log(`  removed ${linked.removed.length} link(s) not on the allowed list`);
-      draft.body_markdown = addReadNext(linked.markdown, [...linked.basicsLinked, ...(draft.related_basics ?? [])], basicsTitles);
+      const verified = await verifyExternalLinks(linked.markdown, args.sources.map((s) => s.url));
+      if (verified.broken.length) console.log(`  removed ${verified.broken.length} outside link(s) that didn't load`);
+      draft.body_markdown = addReadNext(verified.markdown, [...linked.basicsLinked, ...(draft.related_basics ?? [])], basicsTitles);
 
       const ai = await checkDraft(draft, args.sourceText, args.isBill);
-      const code = matchFacts(`${draft.title}\n${draft.description}\n${draft.body_markdown}`, args.sourceText);
+      const code = matchFacts(`${draft.title}\n${draft.description}\n${factCheckText(draft.body_markdown)}`, args.sourceText);
       // Hold drafts that hedge about the source, and rule changes missing who, which tax years or from when.
       const e = ai.essentials;
       const missing_essentials = e?.is_rule_change
-        ? [!e.who_is_affected && "who is affected", !e.tax_years && "which tax years", !e.applies_from && "from what date"].filter(Boolean) as string[]
+        ? [
+            !e.who_is_affected && "who is affected",
+            // Some rules (reporting deadlines, forms) aren't tied to tax years; the checker says "not applicable" then.
+            !e.tax_years && "which tax years",
+            !e.applies_from && "from what date",
+          ].filter(Boolean) as string[]
         : [];
-      const quality = { weak_phrases: weakPhrases(`${draft.description}\n${draft.body_markdown}`), missing_essentials };
+      const quality = { weak_phrases: weakPhrases(`${draft.description}\n${factCheckText(draft.body_markdown)}`), missing_essentials };
       const passed =
         ai.verdict === "pass" && ai.issues.length === 0 && code.missing.length === 0 &&
         quality.weak_phrases.length === 0 && quality.missing_essentials.length === 0;

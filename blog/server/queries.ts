@@ -3,6 +3,7 @@
 import type { BasicsListItem, BasicsPage, CheckReport, PostImage, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
 import { extractFacts } from "../worker/facts";
 import { weakPhrases } from "../worker/quality";
+import { factCheckText } from "../worker/links";
 import { db, HttpError, type Env } from "./env";
 
 // The Neon driver returns timestamps as Date objects; the API and HTML expect ISO strings.
@@ -91,7 +92,7 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
     throw new HttpError(409, "A published post's address can't change. Unpublish it first.");
   }
   // An edit can introduce a date, amount, form or section the source was never checked for.
-  const text = [edit.title ?? current.title, edit.description ?? current.description, edit.body_md ?? current.body_md].join("\n");
+  const text = [edit.title ?? current.title, edit.description ?? current.description, factCheckText(edit.body_md ?? current.body_md)].join("\n");
   const checks: CheckReport =
     current.kind === "basics"
       ? current.checks

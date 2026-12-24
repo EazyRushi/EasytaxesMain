@@ -59,7 +59,11 @@ export function extractFacts(markdown: string): Fact[] {
   // Links and URLs are not claims; drop them before scanning.
   const text = normalize(markdown.replace(/\]\([^)]*\)/g, "]").replace(/https?:\/\/\S+/g, ""));
   const facts = new Map<string, Fact>();
-  const add = (kind: FactKind, value: string) => facts.set(`${kind}:${value}`, { kind, value });
+  const add = (kind: FactKind, rawValue: string) => {
+    // "W-9s" / "1099-NECs" are plurals of the form, not different forms.
+    const value = kind === "form" ? rawValue.replace(/^((?:w-\d{1,2}|1099-[a-z]+|\d{3,4}(?:-[a-z]+)?))s$/, "$1") : rawValue;
+    facts.set(`${kind}:${value}`, { kind, value });
+  };
 
   for (const m of text.matchAll(new RegExp(`\\b(${MONTHS}) (\\d{1,2})(?:st|nd|rd|th)?(?:, (\\d{4}))?`, "g"))) {
     add("date", `${m[1]} ${Number(m[2])}${m[3] ? `, ${m[3]}` : ""}`);
