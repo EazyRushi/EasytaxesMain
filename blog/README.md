@@ -24,6 +24,7 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
 | 8 drafts a day, up to 5 published | Worker drafts up to `MAX_POSTS_PER_RUN` (8): news first, then evergreen topics; the API refuses a 6th publish per US Eastern day (`MAX_PUBLISH_PER_DAY`, default 5) |
 | Not only news: terms, problems, solutions, comparisons | `topics` table (migration 002), seeded from `blog/topics/seed.ts`; reviewers add or retire topics on the Topics tab; every topic is written only from 1-3 official pages, with the same quoted-fact checks |
 | Sitemap updates on publish; AI search crawlers allowed | `functions/sitemap.xml.ts` lists pages + published posts live; robots.txt names OAI-SearchBot and Claude-SearchBot |
+| No duplicate articles | Claude scores items against titles of the last 60 days of articles; `blog/worker/similar.ts` also skips near-identical titles (news and topics) |
 | No automated backlinks | The worker only writes drafts on eazytaxes.com; it never posts or links anywhere else |
 | Blog data stays apart from client records | Separate Neon project/database; the worker role has no access to anything else |
 | A failed run publishes nothing and sends an alert | `run.ts` records the failure in `runs` and emails reviewers |
@@ -49,7 +50,8 @@ blog/worker/run.ts  ──drafts──▶  posts, sources, runs  ◀────
    - Variables (optional): `ALERT_FROM` (a sender on a domain verified in Resend), `MAX_POSTS_PER_RUN`
 7. **Evergreen topics.** `psql "$OWNER_URL" -f blog/db/migrations/002_evergreen_topics.sql`, then
    `BLOG_DB_URL=<blog_web url> pnpm tsx blog/topics/seed.ts --write` (checks every source URL first).
-8. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
+8. **Duplicate check.** `psql "$OWNER_URL" -f blog/db/migrations/003_worker_reads_titles.sql` (worker may read titles, not article text).
+9. **First run.** Actions → Blog worker → Run workflow with "dry run" ticked to see what it finds, then run it normally.
 
 ## Running locally
 

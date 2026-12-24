@@ -66,7 +66,7 @@ const SelectionSchema = z.object({
 export type ItemScore = z.infer<typeof SelectionSchema>["scores"][number];
 
 /** Scores every candidate so the run can keep the best and record why the rest were skipped. */
-export async function scoreItems(candidates: Candidate[]): Promise<ItemScore[]> {
+export async function scoreItems(candidates: Candidate[], existingTitles: string[] = []): Promise<ItemScore[]> {
   const list = candidates
     .map((c) => `- id ${c.id} | ${c.source} | ${c.published ?? "date unknown"} | ${c.title}${c.summary ? ` — ${c.summary.slice(0, 300)}` : ""}`)
     .join("\n");
@@ -83,7 +83,10 @@ export async function scoreItems(candidates: Candidate[]): Promise<ItemScore[]> 
       "and rules for narrow industries these readers rarely belong to. " +
       "Several items often cover the same announcement (an IRS news release, the Treasury press release and the Federal Register rule). " +
       "Score only the most complete version of each story normally, give every other version score 1, and say which id it duplicates. Rate every item.",
-    user: `New items:\n${list}\n\nReturn a score and reason for every id.`,
+    user:
+      (existingTitles.length
+        ? `Articles we already have (published or awaiting review). An item about the same announcement or rule as any of these is a duplicate: give it score 1 and name the article.\n${existingTitles.map((t) => `- ${t}`).join("\n")}\n\n`
+        : "") + `New items:\n${list}\n\nReturn a score and reason for every id.`,
   });
   const valid = new Set(candidates.map((c) => c.id));
   return result.scores.filter((s) => valid.has(s.id));

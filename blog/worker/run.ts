@@ -12,6 +12,7 @@ import { neon } from "@neondatabase/serverless";
 import { DEFAULT_DISCLAIMER, slugify } from "../../shared/blog";
 import { checkDraft, MODEL, scoreItems, writeDraft, writeEvergreen, type Candidate, type Draft } from "./ai";
 import { matchFacts } from "./facts";
+import { findDuplicate } from "./similar";
 import { notifyDrafts, notifyFailure } from "./notify";
 import { SOURCES } from "./sources";
 import type { FoundItem, SourceAdapter } from "./sources/types";
@@ -117,6 +118,10 @@ async function main() {
 
     // 2. News first: score every item, keep the best, and record why the others were skipped.
     let picks: { id: number; score: number; reason: string }[] = [];
+    // Articles from the last 60 days (published, waiting or held), so the same story isn't written twice.
+    const existing = (
+      await sql`select title from posts where status <> 'rejected' and created_at > now() - interval '60 days' order by created_at desc limit 200`
+    ).map((r) => r.title as string);
     if (fresh.length > 0) {
       const candidates: Candidate[] = fresh.map(({ id, adapter, item }) => ({
         id,
@@ -125,9 +130,15 @@ async function main() {
         published: item.publishedAt?.toISOString().slice(0, 10) ?? null,
         summary: item.summary,
       }));
-      const scores = await scoreItems(candidates);
+      const scores = await scoreItems(candidates, existing);
       console.log(`scored ${scores.length} of ${candidates.length} items`);
       if (scores.length === 0) throw new Error("Claude's scores didn't match any item id; nothing was drafted");
+      // Backstop for Claude: a title nearly identical to an existing article is always a duplicate.
+      for (const sc of scores) {
+        const title = fresh.find((f) => f.id === sc.id)?.item.title ?? "";
+        const dup = findDuplicate(title, existing);
+        if (dup) Object.assign(sc, { score: 1, reason: `Duplicate of existing article "${dup}"` });
+      }
       const ranked = [...scores].sort((a, b) => b.score - a.score);
       picks = ranked.filter((s) => s.score >= MIN_SCORE).slice(0, MAX_POSTS);
       const pickedIds = new Set(picks.map((p) => p.id));
@@ -185,6 +196,12 @@ async function main() {
     console.log(`${topics.length} evergreen topics for ${slots} remaining slots`);
     for (const t of topics) {
       const info = sourceInfo.get(t.source_key as string);
+      const dup = findDuplicate(t.title as string, existing);
+      if (dup) {
+        console.log(`[topic] skipped "${t.title}": duplicate of "${dup}"`);
+        await sql`update topics set status = 'retired', note = ${`Duplicate of existing article "${dup}"`.slice(0, 500)} where id = ${t.id}`;
+        continue;
+      }
       try {
         if (!info) throw new Error(`unknown source ${t.source_key}`);
         const pages = [];
