@@ -2,7 +2,8 @@ import type { PagesContext } from "../../blog/server/env";
 import { SITE_URL } from "../../blog/server/env";
 import { getPublished } from "../../blog/server/queries";
 import { renderPage, ORG_REF } from "../../blog/server/page";
-import { articleHtml } from "../../client/src/lib/blog-html";
+import { articlePageHtml } from "../../client/src/lib/blog-theme";
+import { newsView } from "../../client/src/lib/blog-views";
 
 // GET /blog/:slug — server-rendered article with its own metadata and Article schema.
 export async function onRequestGet({ request, env, params }: PagesContext<"slug">) {
@@ -59,6 +60,6 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
         },
       ],
     },
-    articleHtml(post),
+    articlePageHtml(newsView(post)),
   );
 }

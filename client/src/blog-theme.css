@@ -1,0 +1,97 @@
+/* Eazytaxes blog theme A ("blue side panel"). One fixed template for news articles, basics
+   articles, the blog home and the basics index. Values copied from the theme package:
+   dark blue #123f85, main blue #1a56b0, light blue #edf4fd, text #16202e, quiet #53617a,
+   lines #dfe5ee, quiet on dark #d3e1f6, mistake #fdeee3 / #8f370c, focus #b0440f.
+   Inter 400-700, headings 650, buttons 10px corners, boxes 14px, text column 720px. */
+
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+
+.ezb { display: flex; flex-wrap: wrap; align-items: stretch; min-height: 100vh; background: #fff; color: #16202e;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.65; }
+.ezb a { color: #1a56b0; }
+.ezb a:hover { color: #123f85; }
+.ezb :focus-visible { outline: 3px solid #b0440f; outline-offset: 2px; }
+.ezb--home { font-size: 17px; line-height: 1.55; }
+
+/* Side panel */
+.ezb-panel { flex: 1 1 320px; box-sizing: border-box; background: #123f85; color: #fff; padding: 32px 36px 48px; display: flex; flex-direction: column; gap: 36px; }
+.ezb-panel a { color: #fff; }
+.ezb-brand { color: #fff !important; text-decoration: none; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.ezb-panel h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; }
+.ezb-glance { display: flex; flex-direction: column; gap: 18px; }
+.ezb-glance dl { margin: 0; display: flex; flex-direction: column; gap: 16px; font-size: 16px; line-height: 1.45; }
+.ezb-glance dt { color: #a9cbfa; font-size: 14px; }
+.ezb-glance dd { margin: 2px 0 0; }
+.ezb-toc { display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 1.4; }
+.ezb-toc h2 { margin: 0 0 8px; }
+.ezb-toc a { color: #d3e1f6 !important; text-decoration: none; padding: 11px 14px; margin-left: -14px; border-radius: 10px; }
+.ezb-toc a:hover { color: #fff !important; background: rgba(255, 255, 255, 0.08); }
+.ezb-toc a[aria-current] { color: #fff !important; background: #2f578f; }
+.ezb-cta { display: flex; flex-direction: column; gap: 12px; font-size: 16px; line-height: 1.5; }
+.ezb-cta p { margin: 0; color: #d3e1f6; }
+.ezb-btn { align-self: flex-start; background: #fff; color: #123f85 !important; text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 10px; }
+.ezb-btn:hover { background: #edf4fd; }
+
+/* Main column */
+.ezb-main { flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px clamp(20px, 6vw, 88px) 72px; display: flex; flex-direction: column; gap: 40px; }
+.ezb--home .ezb-main { gap: 44px; padding-bottom: 64px; }
+.ezb-nav { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 16px; font-weight: 500; }
+.ezb-nav a { color: #53617a; text-decoration: none; padding: 8px 0; }
+.ezb-nav a[aria-current] { color: #1a56b0; }
+.ezb-article { max-width: 720px; display: flex; flex-direction: column; gap: 36px; }
+.ezb-header { display: flex; flex-direction: column; gap: 16px; }
+.ezb h1 { margin: 0; font-size: clamp(32px, 4.2vw, 46px); line-height: 1.12; letter-spacing: -0.022em; font-weight: 650; text-wrap: balance; }
+.ezb-meta { margin: 0; font-size: 15px; color: #53617a; }
+.ezb-lead { margin: 0; font-size: 21px; line-height: 1.55; }
+.ezb-lead p { margin: 0; }
+.ezb-lead p + p { margin-top: 12px; }
+
+/* Sections and rendered Markdown */
+.ezb-section { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 24px; }
+.ezb-section > h2 { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.015em; font-weight: 650; }
+.ezb-section h3 { margin: 10px 0 0; font-size: 20px; line-height: 1.3; font-weight: 650; }
+.ezb-section p { margin: 0; }
+.ezb-section ul, .ezb-section ol { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; }
+/* The site's base styles remove list markers; the theme shows them. */
+.ezb-section ul { list-style: disc; }
+.ezb-section ol { list-style: decimal; }
+.ezb-section li::marker { color: #53617a; }
+.ezb-section strong { font-weight: 650; }
+.ezb-section blockquote { margin: 0; padding-left: 16px; border-left: 3px solid #dfe5ee; color: #53617a; }
+.ezb-section table { width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.ezb-section th, .ezb-section td { text-align: left; padding: 11px 12px 11px 0; border-top: 1px solid #dfe5ee; vertical-align: top; }
+.ezb-section thead th { font-weight: 650; border-top: 0; color: #16202e; }
+.ezb-table { overflow-x: auto; }
+.ezb-box { background: #edf4fd; border-radius: 14px; padding: 28px clamp(20px, 3vw, 32px); gap: 14px; }
+.ezb-box th, .ezb-box td { border-top-color: #c5d8f2; }
+.ezb-mistake { background: #fdeee3; border-radius: 14px; padding: 24px clamp(20px, 3vw, 32px); gap: 8px; }
+.ezb-mistake > h2 { font-size: 20px; line-height: 1.3; color: #8f370c; }
+.ezb-questions { gap: 4px; }
+.ezb-questions > h2 { margin-bottom: 8px; }
+.ezb-questions details { border-top: 1px solid #dfe5ee; padding: 14px 0; }
+.ezb-questions details:last-of-type { border-bottom: 1px solid #dfe5ee; }
+.ezb-questions summary { cursor: pointer; font-weight: 600; }
+.ezb-questions details p { margin: 8px 0 0; }
+.ezb-footer { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.55; }
+.ezb-footer p { margin: 0; }
+.ezb-footer .ezb-quiet { color: #53617a; font-size: 15px; }
+
+/* Blog home and basics index */
+.ezb-intro { max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
+.ezb-intro p { margin: 0; font-size: 20px; line-height: 1.5; color: #53617a; }
+.ezb-list { max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+.ezb-list > h2, .ezb-rows > h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+.ezb-card { display: flex; flex-direction: column; gap: 10px; background: #edf4fd; border-radius: 14px; padding: 28px clamp(20px, 3vw, 32px); color: #16202e !important; text-decoration: none; }
+.ezb-card:hover { background: #e2eefc; }
+.ezb-card-title { font-size: 27px; line-height: 1.22; letter-spacing: -0.018em; font-weight: 650; }
+.ezb-card-meta { font-size: 15px; color: #53617a; }
+.ezb-rows { max-width: 760px; display: flex; flex-direction: column; }
+.ezb-rows > h2 { margin-bottom: 8px; }
+.ezb-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 24px; padding: 15px 0; border-top: 1px solid #dfe5ee; color: #16202e !important; text-decoration: none; }
+.ezb-row:last-of-type { border-bottom: 1px solid #dfe5ee; }
+.ezb-row:hover .ezb-row-title { color: #1a56b0; }
+.ezb-row-title { font-weight: 600; }
+.ezb-row-topic { color: #53617a; }
+.ezb-more { font-weight: 600; text-decoration: none; padding-top: 14px; }
+.ezb-empty { color: #53617a; margin: 0; }

@@ -22,6 +22,9 @@ const STYLE = [
   "If the source corrects a common misunderstanding, say so plainly in its own section.",
   "Use a Markdown table for comparisons or lists of amounts, and numbered steps for anything the reader must do in order.",
   "Link important facts (amounts, deadlines, forms, rule names) to the official source the first time they appear: [text](source URL).",
+  "When the sources give amounts, include a section ## An example with a short scenario and a Markdown table showing the numbers (only numbers the sources support).",
+  "Include a short section ## The mistake to avoid (one paragraph) about the most common misunderstanding, when the sources support it.",
+  "Include ## What to do now with numbered steps.",
   "End with ## Questions people ask: 3 or 4 questions in bold, each answered in 1 to 3 sentences from the sources.",
   "Never put links inside headings.",
 ].join("\n- ");
@@ -137,6 +140,12 @@ const DraftSchema = z.object({
   tags: z.array(z.string()).describe("2 to 5 short lowercase topic tags"),
   body_markdown: z.string().describe("The article body in Markdown, starting with a short intro paragraph"),
   related_basics: z.array(z.string()).describe("Slugs of the 1 or 2 basics guides linked in the body, e.g. ['fbar']"),
+  topic: z
+    .enum(["international-tax", "business-tax", "payroll-sales-tax", "personal-tax", "audit-soc2"])
+    .describe("The one topic this article belongs to"),
+  at_a_glance: z
+    .array(z.object({ label: z.string(), value: z.string().describe("Under 15 words, taken from the source") }))
+    .describe("Exactly 3 items for the side panel. News: 'Who is affected', 'Which returns', 'What changes'. Explainers: 'Who needs this', 'Form or rule', 'Deadline'. Leave an item out if the source doesn't support it."),
   image_query: z
     .string()
     .describe("2 to 4 words for a stock photo search that suits the article, concrete and visual (e.g. 'tax documents desk', 'small business owner laptop'). No brand names, flags of specific countries, or text."),

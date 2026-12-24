@@ -2,7 +2,8 @@ import type { PagesContext } from "../../blog/server/env";
 import { SITE_URL } from "../../blog/server/env";
 import { getBasics } from "../../blog/server/queries";
 import { renderPage, ORG_REF } from "../../blog/server/page";
-import { basicsArticleHtml } from "../../client/src/lib/blog-html";
+import { articlePageHtml } from "../../client/src/lib/blog-theme";
+import { basicsView } from "../../client/src/lib/blog-views";
 
 // GET /basics/:slug — a permanent basics guide with Article and BreadcrumbList data.
 export async function onRequestGet({ request, env, params }: PagesContext<"slug">) {
@@ -58,6 +59,6 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
         },
       ],
     },
-    basicsArticleHtml(page),
+    articlePageHtml(basicsView(page)),
   );
 }

@@ -1,25 +1,26 @@
 import type { PagesContext } from "../../blog/server/env";
 import { SITE_URL } from "../../blog/server/env";
-import { listPublished } from "../../blog/server/queries";
+import { listBasics, listPublished } from "../../blog/server/queries";
 import { renderPage, ORG_REF } from "../../blog/server/page";
-import { listHtml } from "../../client/src/lib/blog-html";
+import { blogHomeHtml } from "../../client/src/lib/blog-theme";
+import { listBasics as basicsItem, listPost } from "../../client/src/lib/blog-views";
+import { BLOG_TOPICS, type BlogTopic } from "../../shared/blog";
 
-// GET /blog — server-rendered list of published posts.
+// GET /blog?topic=international-tax — blog home (theme A): latest articles and basics guides.
 export async function onRequestGet({ request, env }: PagesContext) {
-  let posts: Awaited<ReturnType<typeof listPublished>> = [];
-  try {
-    posts = await listPublished(env, 30);
-  } catch (err) {
-    console.error("blog list failed", err);
-  }
+  const t = new URL(request.url).searchParams.get("topic");
+  const topic = BLOG_TOPICS.some((x) => x.slug === t) ? (t as BlogTopic) : undefined;
+  const [posts, basics] = await Promise.all([
+    listPublished(env, 50).catch((err) => (console.error("blog list failed", err), [])),
+    listBasics(env).catch(() => []),
+  ]);
   return renderPage(
     request,
     env,
     {
-      title: "US Tax Updates, Explained | Eazytaxes Blog",
-      description:
-        "Plain-English summaries of new IRS, Treasury and state tax guidance, each linked to its official source and reviewed by the Eazytaxes team.",
-      path: "/blog",
+      title: "Tax News, in Plain Words | Eazytaxes Blog",
+      description: "What changed in US tax, who it affects and what to do next: plain-English news for founders, NRIs and businesses, each linked to its official source.",
+      path: topic ? `/blog?topic=${topic}` : "/blog",
       type: "website",
       schemas: [
         {
@@ -28,15 +29,10 @@ export async function onRequestGet({ request, env }: PagesContext) {
           name: "Eazytaxes Blog",
           url: `${SITE_URL}/blog`,
           publisher: ORG_REF,
-          blogPost: posts.map((p) => ({
-            "@type": "BlogPosting",
-            headline: p.title,
-            url: `${SITE_URL}/blog/${p.slug}`,
-            datePublished: p.published_at,
-          })),
+          blogPost: posts.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: `${SITE_URL}/blog/${p.slug}`, datePublished: p.published_at })),
         },
       ],
     },
-    listHtml(posts),
+    blogHomeHtml(posts.map(listPost), basics.map(basicsItem), topic),
   );
 }

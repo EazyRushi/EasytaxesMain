@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import "./blog-theme.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 console.log("main.tsx loaded");

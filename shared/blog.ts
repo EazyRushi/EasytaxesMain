@@ -34,6 +34,7 @@ export interface PublicPost {
   /** All official pages the article is based on (evergreen articles can cite several). */
   sources: { title: string; url: string }[];
   image: PostImage | null;
+  meta?: { topic?: BlogTopic; glance?: Glance };
   published_at: string;
   updated_at: string;
 }
@@ -55,6 +56,7 @@ export interface Topic {
 }
 
 export interface PostListItem {
+  meta?: { topic?: BlogTopic; glance?: Glance };
   slug: string;
   title: string;
   description: string;
@@ -66,6 +68,8 @@ export interface PostListItem {
 
 export interface BasicsMeta {
   category: string;
+  topic?: BlogTopic;
+  glance?: Glance;
   primary_keyword: string;
   related_keywords: string[];
   service_link: string;
@@ -84,6 +88,21 @@ export interface BasicsListItem {
   description: string;
   meta: BasicsMeta;
 }
+
+/** The five topics in the blog's side panel (theme A). */
+export const BLOG_TOPICS = [
+  { slug: "international-tax", label: "International tax" },
+  { slug: "business-tax", label: "Business tax" },
+  { slug: "payroll-sales-tax", label: "Payroll and sales tax" },
+  { slug: "personal-tax", label: "Personal tax" },
+  { slug: "audit-soc2", label: "Audit and SOC 2" },
+] as const;
+export type BlogTopic = (typeof BLOG_TOPICS)[number]["slug"];
+export const topicLabel = (slug: string | undefined) => BLOG_TOPICS.find((t) => t.slug === slug)?.label;
+
+/** "At a glance" facts for the side panel. News: who is affected, which returns, what changes.
+ * Basics: who needs this, form or rule, deadline. Missing items are left out. */
+export type Glance = { label: string; value: string }[];
 
 export const BASICS_CATEGORIES = ["International tax", "US business, individual tax and assurance"] as const;
 

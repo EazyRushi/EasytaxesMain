@@ -109,7 +109,8 @@ async function main() {
       draft.body_markdown = addReadNext(verified.markdown, [...linked.basicsLinked, ...(draft.related_basics ?? [])], basicsTitles);
 
       const ai = await checkDraft(draft, args.sourceText, args.isBill);
-      const code = matchFacts(`${draft.title}\n${draft.description}\n${factCheckText(draft.body_markdown)}`, args.sourceText);
+      const glanceText = (draft.at_a_glance ?? []).map((g) => g.value).join(". ");
+      const code = matchFacts(`${draft.title}\n${draft.description}\n${glanceText}\n${factCheckText(draft.body_markdown)}`, args.sourceText);
       // Hold drafts that hedge about the source, and rule changes missing who, which tax years or from when.
       const e = ai.essentials;
       const missing_essentials = e?.is_rule_change
@@ -149,12 +150,13 @@ async function main() {
 
       const [post] = await sql`
         insert into posts (slug, title, description, body_md, tags, status, source_item_id, topic_id, source_key,
-                           source_url, source_title, sources, image, disclaimer, checks, checks_passed, model)
+                           source_url, source_title, sources, image, disclaimer, checks, checks_passed, model, meta)
         values (${slug}, ${draft.title.slice(0, 200)}, ${draft.description.slice(0, 320)}, ${draft.body_markdown},
                 ${draft.tags.slice(0, 5).map((t) => t.toLowerCase())}, ${passed ? "draft" : "held"}, ${args.sourceItemId}, ${args.topicId},
                 ${args.sourceKey}, ${args.sourceUrl}, ${args.sourceTitle.slice(0, 500)}, ${JSON.stringify(args.sources)}::jsonb,
                 ${image ? JSON.stringify(image) : null}::jsonb,
-                ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code, quality })}::jsonb, ${passed}, ${MODEL})
+                ${DEFAULT_DISCLAIMER}, ${JSON.stringify({ ai, code, quality })}::jsonb, ${passed}, ${MODEL},
+                ${JSON.stringify({ topic: draft.topic, glance: (draft.at_a_glance ?? []).filter((g) => g.label && g.value).slice(0, 3) })}::jsonb)
         returning id`;
       await sql`insert into post_events (post_id, action, actor, note) values (${post.id}, 'created', 'worker', ${passed ? null : "held by checks"})`;
       drafts.push({ title: draft.title, held: !passed });

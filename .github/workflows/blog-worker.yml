@@ -9,6 +9,11 @@ on:
         description: "Only list new items (no AI calls, no database writes)"
         type: boolean
         default: false
+      task:
+        description: "What to run"
+        type: choice
+        options: [worker, basics-glance]
+        default: worker
 
 permissions:
   contents: read
@@ -30,7 +35,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm blog:test
+      - name: Extract basics "At a glance" facts (one-off)
+        if: ${{ inputs.task == 'basics-glance' }}
+        run: pnpm tsx blog/basics/glance.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - name: Run worker
+        if: ${{ inputs.task != 'basics-glance' }}
         run: pnpm blog:worker ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           BLOG_DB_URL_WORKER: ${{ secrets.BLOG_DB_URL_WORKER }}

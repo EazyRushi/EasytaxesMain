@@ -4,7 +4,9 @@
 
 import { readdirSync, readFileSync } from "fs";
 import path from "path";
-import { DEFAULT_DISCLAIMER } from "../../shared/blog";
+import { existsSync } from "fs";
+import { DEFAULT_DISCLAIMER, type BlogTopic, type Glance } from "../../shared/blog";
+import { BASICS_TOPICS } from "./topics";
 
 const DIR = path.join(import.meta.dirname, "articles");
 
@@ -21,6 +23,8 @@ export interface BasicsDoc {
     related: string[];
     facts_checked: string;
     reviewer_name: string | null;
+    topic?: BlogTopic;
+    glance?: Glance;
   };
   sources: { title: string; url: string }[];
 }
@@ -39,6 +43,8 @@ function parseFrontMatter(text: string): { fm: Record<string, unknown>; body: st
 }
 
 export function loadBasics(): BasicsDoc[] {
+  const glancePath = path.join(import.meta.dirname, "glance.json");
+  const glance: Record<string, Glance> = existsSync(glancePath) ? JSON.parse(readFileSync(glancePath, "utf8")) : {};
   return readdirSync(DIR)
     .filter((f) => f.endsWith(".md"))
     .sort()
@@ -68,6 +74,8 @@ export function loadBasics(): BasicsDoc[] {
           related: ((fm.related as string[]) ?? []).map((r) => r.replace(/^\/basics\//, "")),
           facts_checked: String(fm.facts_checked),
           reviewer_name: fm.reviewed_by ? String(fm.reviewed_by) : null,
+          topic: BASICS_TOPICS[slug],
+          glance: glance[slug],
         },
         sources,
       };

@@ -18,7 +18,7 @@ function isoDates<T>(rows: Record<string, unknown>[]): T[] {
 export async function listPublished(env: Env, limit = 20, before?: string): Promise<PostListItem[]> {
   const sql = db(env);
   const rows = await sql`
-    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.image, p.published_at
+    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.image, p.meta, p.published_at
     from posts p join sources s on s.key = p.source_key
     where p.status = 'published' and p.kind = 'blog' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
     order by p.published_at desc
@@ -30,7 +30,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
   const sql = db(env);
   const rows = await sql`
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title,
-           s.name as source_name, p.disclaimer, p.sources, p.image, p.published_at, p.updated_at
+           s.name as source_name, p.disclaimer, p.sources, p.image, p.meta, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.status = 'published' and p.kind = 'blog'`;
   return isoDates<PublicPost>(rows)[0] ?? null;
