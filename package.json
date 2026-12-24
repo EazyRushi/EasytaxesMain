@@ -14,7 +14,8 @@
     "check": "tsc",
     "db:push": "drizzle-kit push",
     "blog:worker": "tsx blog/worker/run.ts",
-    "blog:test": "tsx --test blog/worker/*.test.ts"
+    "blog:publish": "tsx blog/scheduler/publish.ts",
+    "blog:test": "tsx --test blog/worker/*.test.ts blog/scheduler/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

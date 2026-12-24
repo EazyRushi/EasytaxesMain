@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  CalendarClock,
   Clock,
   ExternalLink,
   FileText,
@@ -36,12 +37,13 @@ import {
   signUpWithEmail,
   verifyEmailCode,
 } from "@/lib/reviewer-auth";
-import { coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
+import { PUBLISH_SLOTS_ET, coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
 
-type PostTab = "waiting" | "published" | "rejected";
+type PostTab = "waiting" | "scheduled" | "published" | "rejected";
 type Tab = PostTab | "topics" | "basics";
 const TAB_STATUSES: Record<PostTab, PostStatus[]> = {
   waiting: ["draft", "held"],
+  scheduled: ["approved"],
   published: ["published"],
   rejected: ["rejected"],
 };
@@ -56,7 +58,7 @@ interface Run {
   error: string | null;
 }
 
-type Counts = Record<"waiting" | "held" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
+type Counts = Record<"waiting" | "held" | "scheduled" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getToken();
@@ -70,10 +72,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 const STATUS_STYLE: Record<PostStatus, string> = {
   draft: "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200",
   held: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+  approved: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
   published: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
   rejected: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
 };
-const STATUS_LABEL: Record<PostStatus, string> = { draft: "Ready", held: "Held", published: "Live", rejected: "Rejected" };
+const STATUS_LABEL: Record<PostStatus, string> = { draft: "Ready", held: "Held", approved: "Scheduled", published: "Live", rejected: "Rejected" };
 
 function StatusPill({ status }: { status: PostStatus }) {
   return <span className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${STATUS_STYLE[status]}`}>{STATUS_LABEL[status]}</span>;
@@ -130,6 +133,7 @@ function PostCard({ post, selected, onSelect }: { post: ReviewPost; selected: bo
 
 const NAV: { tab: Tab; label: string; icon: typeof Inbox; count: (c: Counts) => number | null }[] = [
   { tab: "waiting", label: "Waiting for review", icon: Inbox, count: (c) => c.waiting },
+  { tab: "scheduled", label: "Scheduled", icon: CalendarClock, count: (c) => c.scheduled },
   { tab: "published", label: "Published", icon: CheckCircle2, count: (c) => c.published },
   { tab: "rejected", label: "Rejected", icon: XCircle, count: (c) => c.rejected },
   { tab: "basics", label: "Basics pages", icon: BookOpen, count: (c) => (c.basics_waiting ? c.basics_waiting : null) },
@@ -326,11 +330,17 @@ export default function BlogReview() {
                     ))}
                   </div>
                 )}
+                {tab === "scheduled" && (
+                  <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-900">
+                    Approved posts publish on their own at {PUBLISH_SLOTS_ET.map((t) => t.replace(/^0/, "")).join(", ")} (US Eastern), one at a time,
+                    oldest approval first, up to {quota.limit} a day. Use <b>Publish now</b> to skip the queue, or <b>Unschedule</b> to take one back.
+                  </p>
+                )}
                 <ul className="grid grid-cols-1 gap-2 min-w-0 lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1">
                   {visible.length === 0 && (
                     <li className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
                       {posts.length === 0
-                        ? tab === "waiting" ? "No drafts waiting. New drafts arrive after the daily run at 13:30 UTC." : "Nothing here yet."
+                        ? tab === "waiting" ? "No drafts waiting. New drafts arrive after the daily run at 13:30 UTC." : tab === "scheduled" ? "Nothing scheduled. Approved drafts wait here until their slot." : "Nothing here yet."
                         : "No drafts match this search."}
                     </li>
                   )}
@@ -581,7 +591,7 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
       }),
     ).then(() => setEditing(false));
 
-  const decide = (decision: "publish" | "hold" | "reject" | "unpublish", label: string) =>
+  const decide = (decision: "publish" | "publish_now" | "unschedule" | "hold" | "reject" | "unpublish", label: string) =>
     run(label, () => api(`/api/blog/review/posts/${post.id}/decision`, { method: "POST", body: JSON.stringify({ decision, note }) }));
 
   const ai = post.checks.ai;
@@ -619,15 +629,38 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {canPublish && (
+            {canPublish && post.kind === "basics" && (
               <Button
-                disabled={busy || dirty || limitReached || (needsNote && !note.trim())}
-                title={dirty ? "Save your edits first" : limitReached ? "Today's publishing limit is reached" : needsNote && !note.trim() ? "Add a note confirming you checked the flagged items" : undefined}
+                disabled={busy || dirty}
+                title={dirty ? "Save your edits first" : undefined}
                 className="bg-emerald-600 hover:bg-emerald-700"
                 onClick={() => decide("publish", "Approved and published")}
               >
                 <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve
               </Button>
+            )}
+            {canPublish && post.kind !== "basics" && (
+              <Button
+                disabled={busy || dirty || (needsNote && !note.trim())}
+                title={dirty ? "Save your edits first" : needsNote && !note.trim() ? "Add a note confirming you checked the flagged items" : "Approve it; it publishes by itself at the next free slot"}
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => decide("publish", "Approved and scheduled")}
+              >
+                <CalendarClock className="w-4 h-4 mr-1.5" /> Approve and schedule
+              </Button>
+            )}
+            {(canPublish || post.status === "approved") && post.kind !== "basics" && (
+              <Button
+                variant="outline"
+                disabled={busy || dirty || limitReached || (canPublish && needsNote && !note.trim())}
+                title={limitReached ? "Today's publishing limit is reached" : "Publish straight away, skipping the queue"}
+                onClick={() => decide("publish_now", "Published")}
+              >
+                Publish now
+              </Button>
+            )}
+            {post.status === "approved" && (
+              <Button variant="ghost" disabled={busy} onClick={() => decide("unschedule", "Unscheduled")}>Unschedule</Button>
             )}
             {post.status !== "rejected" && (
               <Button variant="outline" disabled={busy} onClick={() => setEditing((e) => !e)}>{editing ? "Preview" : "Edit"}</Button>

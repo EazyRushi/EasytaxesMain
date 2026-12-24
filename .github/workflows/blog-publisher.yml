@@ -1,0 +1,40 @@
+name: Blog publisher
+
+# Publishes approved posts at their slots: 8:00, 10:30, 13:00, 15:30 and 18:00 US Eastern,
+# one per slot, up to the daily limit. Runs every 30 minutes through the US day; each run
+# publishes at most one post, and only if a slot has come due.
+on:
+  schedule:
+    - cron: "*/30 12-23 * * *"
+    - cron: "*/30 0-2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would be published"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blog-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Publish the next approved post if a slot is due
+        env:
+          BLOG_DB_URL_PUBLISHER: ${{ secrets.BLOG_DB_URL_PUBLISHER }}
+          PUBLISH_LIMIT: ${{ vars.PUBLISH_LIMIT || '5' }}
+        run: pnpm blog:publish ${{ inputs.dry_run && '--dry-run' || '' }}

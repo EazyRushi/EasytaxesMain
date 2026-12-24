@@ -3,7 +3,7 @@ import { requireReviewer } from "../../../../../blog/server/auth";
 import { listForReview } from "../../../../../blog/server/queries";
 import type { PostStatus } from "../../../../../shared/blog";
 
-const STATUSES: PostStatus[] = ["draft", "held", "published", "rejected"];
+const STATUSES: PostStatus[] = ["draft", "held", "approved", "published", "rejected"];
 
 // GET /api/blog/review/posts?status=draft,held — posts for the approval screen.
 export const onRequestGet = ({ request, env }: PagesContext) =>

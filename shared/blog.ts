@@ -19,7 +19,7 @@ export const coverUrl = (slugOrId: string) => `/blog/cover/${slugOrId}.png`;
 
 export type FactKind = "date" | "amount" | "form" | "percent" | "section" | "citation";
 
-export type PostStatus = "draft" | "held" | "published" | "rejected";
+export type PostStatus = "draft" | "held" | "approved" | "published" | "rejected";
 
 export interface PublicPost {
   slug: string;
@@ -105,6 +105,9 @@ export const topicLabel = (slug: string | undefined) => BLOG_TOPICS.find((t) => 
 /** "At a glance" facts for the side panel. News: who is affected, which returns, what changes.
  * Basics: who needs this, form or rule, deadline. Missing items are left out. */
 export type Glance = { label: string; value: string }[];
+
+/** Daily publishing slots (US Eastern). The scheduler publishes one approved post at each. */
+export const PUBLISH_SLOTS_ET = ["08:00", "10:30", "13:00", "15:30", "18:00"] as const;
 
 export const BASICS_CATEGORIES = ["International tax", "US business, individual tax and assurance"] as const;
 

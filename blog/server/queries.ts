@@ -46,7 +46,8 @@ export async function listForReview(env: Env, statuses: PostStatus[], kind: "blo
   const sql = db(env);
   const rows = await sql.query(
     `select ${REVIEW_COLUMNS} from posts p join sources s on s.key = p.source_key
-     where p.status = any($1) and p.kind = $2 order by ${kind === "basics" ? "p.title" : "p.created_at desc"} limit 100`,
+     where p.status = any($1) and p.kind = $2
+     order by ${kind === "basics" ? "p.title" : "case when p.status = 'approved' then p.reviewed_at end asc nulls last, p.created_at desc"} limit 100`,
     [statuses, kind],
   );
   return isoDates<ReviewPost>(rows);
@@ -119,7 +120,7 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
   return getForReview(env, id);
 }
 
-export type Decision = "publish" | "hold" | "reject" | "unpublish";
+export type Decision = "publish" | "publish_now" | "unschedule" | "hold" | "reject" | "unpublish";
 
 /** Publishing limit per day (US Eastern): up to 5 reviewed posts a day. */
 export const publishLimit = (env: Env) => Number(env.MAX_PUBLISH_PER_DAY ?? 5);
@@ -136,42 +137,66 @@ export async function publishedToday(env: Env): Promise<number> {
 export async function decide(env: Env, id: string, decision: Decision, reviewer: string, note: string | null) {
   const current = await getForReview(env, id);
   const sql = db(env);
-  const event = { publish: "published", hold: "held", reject: "rejected", unpublish: "unpublished" }[decision];
+  const log = (action: string) => sql`insert into post_events (post_id, action, actor, note) values (${id}, ${action}, ${reviewer}, ${note})`;
+  const fromDraft = current.status === "draft" || current.status === "held";
 
-  if (decision === "publish") {
+  if (decision === "publish" || decision === "publish_now") {
     if (current.status === "published") throw new HttpError(409, "This post is already published.");
     if (current.status === "rejected") throw new HttpError(409, "Rejected posts can't be published.");
-    if (!current.checks_passed && !note) {
+    if (fromDraft && !current.checks_passed && !note) {
       throw new HttpError(400, "Some facts aren't matched to a quote from the source. Check them against the source, then add a note saying so.");
     }
-    // Basics pages are permanent reference pages: no daily limit.
+    // Basics pages are permanent reference pages: they publish straight away, with no daily limit.
+    // News: "publish" approves and queues it for the scheduler; "publish_now" publishes immediately.
+    const immediate = decision === "publish_now" || current.kind === "basics";
+    if (!immediate) {
+      if (!fromDraft) throw new HttpError(409, "This post is already scheduled.");
+      await sql.transaction([
+        sql`update posts set status = 'approved', reviewed_by = ${reviewer}, reviewed_at = now(), review_note = ${note} where id = ${id}`,
+        log("approved"),
+      ]);
+      return getForReview(env, id);
+    }
     const limit = current.kind === "basics" ? 1_000_000 : publishLimit(env);
-    // The lock makes the daily limit hold even if two reviewers approve at the same moment.
+    // The lock makes the daily limit hold even if two reviewers (or the scheduler) publish at the same moment.
     const [, updated] = await sql.transaction([
       sql`select pg_advisory_xact_lock(4242)`,
-      sql`update posts set status = 'published', reviewed_by = ${reviewer}, reviewed_at = now(),
-            review_note = ${note}, published_at = now()
+      sql`update posts set status = 'published', reviewed_by = coalesce(case when ${fromDraft} then ${reviewer} end, reviewed_by),
+            reviewed_at = case when ${fromDraft} then now() else reviewed_at end,
+            review_note = coalesce(${note}, review_note), published_at = now()
           where id = ${id}
             and (select count(*) from posts where status = 'published' and kind = ${current.kind}
                    and published_at >= (date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')) < ${limit}
           returning id`,
     ]);
-    if (!updated[0]) {
-      throw new HttpError(409, `${limit} posts are already published today. Approve this one tomorrow, or hold it.`);
-    }
-    await sql`insert into post_events (post_id, action, actor, note) values (${id}, ${event}, ${reviewer}, ${note})`;
-  } else {
-    if (decision === "unpublish" && current.status !== "published") {
-      throw new HttpError(409, "Only published posts can be unpublished.");
-    }
-    const status = decision === "reject" ? "rejected" : "held";
-    await sql.transaction([
-      sql`update posts set status = ${status}, reviewed_by = ${reviewer}, reviewed_at = now(),
-            review_note = ${note}, published_at = null where id = ${id}`,
-      sql`insert into post_events (post_id, action, actor, note) values (${id}, ${event}, ${reviewer}, ${note})`,
-    ]);
+    if (!updated[0]) throw new HttpError(409, `${limit} posts are already published today. It stays scheduled for the next free slot.`);
+    await log("published");
+    return getForReview(env, id);
   }
+
+  if (decision === "unschedule") {
+    if (current.status !== "approved") throw new HttpError(409, "Only scheduled posts can be unscheduled.");
+    await sql.transaction([
+      sql`update posts set status = 'draft', reviewed_by = null, reviewed_at = null where id = ${id}`,
+      log("unscheduled"),
+    ]);
+    return getForReview(env, id);
+  }
+
+  if (decision === "unpublish" && current.status !== "published") throw new HttpError(409, "Only published posts can be unpublished.");
+  const status = decision === "reject" ? "rejected" : "held";
+  const event = { hold: "held", reject: "rejected", unpublish: "unpublished" }[decision as "hold" | "reject" | "unpublish"];
+  await sql.transaction([
+    sql`update posts set status = ${status}, reviewed_by = ${reviewer}, reviewed_at = now(), review_note = ${note}, published_at = null where id = ${id}`,
+    log(event),
+  ]);
   return getForReview(env, id);
+}
+
+/** Approved posts waiting for the scheduler, in the order they'll publish. */
+export async function scheduledQueue(env: Env) {
+  const sql = db(env);
+  return isoDates<{ id: string }>(await sql`select id from posts where kind = 'blog' and status = 'approved' order by reviewed_at, created_at`);
 }
 
 export async function postHistory(env: Env, id: string) {
@@ -255,10 +280,11 @@ export async function reviewCounts(env: Env) {
       count(*) filter (where kind = 'blog' and status in ('draft', 'held'))::int as waiting,
       count(*) filter (where kind = 'blog' and status = 'held')::int as held,
       count(*) filter (where kind = 'blog' and status = 'published')::int as published,
+      count(*) filter (where kind = 'blog' and status = 'approved')::int as scheduled,
       count(*) filter (where kind = 'blog' and status = 'rejected')::int as rejected,
       count(*) filter (where kind = 'basics' and status in ('draft', 'held'))::int as basics_waiting,
       count(*) filter (where kind = 'basics')::int as basics_total,
       (select count(*) from topics where status = 'queued')::int as topics_queued
     from posts`;
-  return row as Record<"waiting" | "held" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
+  return row as Record<"waiting" | "held" | "scheduled" | "published" | "rejected" | "basics_waiting" | "basics_total" | "topics_queued", number>;
 }
