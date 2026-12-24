@@ -77,7 +77,7 @@ export default function CfoAdvisory() {
         { title: "Fundraising Preparation", subtitle: "Build investor-ready financials and data rooms that close deals.", case: "fundraising" },
         { title: "M&A & Transactions", subtitle: "Navigate buy-side or sell-side diligence with confidence.", case: "ma" },
         { title: "Board & Investor Reporting", subtitle: "Deliver professional board packages and investor updates.", case: "reporting" },
-        { title: "General Advisory", subtitle: "Not seeing your situation? Let's discuss your unique requirements.", link: "/start" }
+        { title: "General Advisory", subtitle: "Not seeing your situation? Let's discuss your unique requirements.", link: "/contact" }
     ];
 
     return (
@@ -142,7 +142,7 @@ export default function CfoAdvisory() {
                         transition={{ delay: 0.4 }}
                         className="mt-6"
                     >
-                        <Link href="/start" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
+                        <Link href="/contact" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
                             Not sure which service? Start Here.
                         </Link>
                     </motion.div>
@@ -441,7 +441,7 @@ export default function CfoAdvisory() {
                         </a>
                     </div>
                     <div className="mt-8">
-                        <Link href="/start" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
+                        <Link href="/contact" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
                             Not sure? Start Here
                         </Link>
                     </div>

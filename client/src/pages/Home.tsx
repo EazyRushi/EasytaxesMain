@@ -474,7 +474,7 @@ export default function Home() {
             Join the forward-thinking founders who trust Eazytaxes with their compliance and financial strategy.
           </p>
           <div className="flex justify-center">
-            <Link href="/start">
+            <Link href="/contact">
               <Button size="lg" className="bg-[#3FB9CB] hover:bg-[#34a0b0] text-white font-bold px-12 h-16 rounded-full text-lg shadow-lg hover:shadow-xl transition-all hover:scale-105">
                 Get Started <ArrowRight className="ml-2 w-5 h-5" />
               </Button>

@@ -75,7 +75,7 @@ export default function Valuations() {
         { title: "Selling the Business", subtitle: "Determine fair market value for M&A, exits, or partner buyouts.", case: "exit" },
         { title: "Gift & Estate Planning", subtitle: "Value private stock for trust, estate, and gifting purposes.", case: "estate" },
         { title: "Litigation Support", subtitle: "Expert valuation services for legal disputes and shareholder matters.", case: "litigation" },
-        { title: "General Advisory", subtitle: "Not sure what you need? Let's discuss your specific situation.", link: "/start" }
+        { title: "General Advisory", subtitle: "Not sure what you need? Let's discuss your specific situation.", link: "/contact" }
     ];
 
     return (
@@ -147,7 +147,7 @@ export default function Valuations() {
                         transition={{ delay: 0.4 }}
                         className="mt-6"
                     >
-                        <Link href="/start" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
+                        <Link href="/contact" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
                             Not sure... do I need a valuation? Start Here.
                         </Link>
                     </motion.div>
@@ -453,7 +453,7 @@ export default function Valuations() {
                         </a>
                     </div>
                     <div className="mt-8">
-                        <Link href="/start" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
+                        <Link href="/contact" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
                             Not sure? Start Here
                         </Link>
                     </div>

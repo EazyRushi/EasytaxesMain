@@ -1,4 +1,4 @@
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -13,14 +13,17 @@ if (!rootElement) {
   document.body.innerHTML = '<div style="padding: 20px; font-family: sans-serif;"><h1>Error: Root element not found</h1><p>The application failed to initialize.</p></div>';
 } else {
   try {
-    console.log("Creating React root...");
-    const root = createRoot(rootElement);
-    console.log("Rendering App...");
-    root.render(
+    const app = (
       <ErrorBoundary>
         <App />
       </ErrorBoundary>
     );
+    // Public pages arrive prerendered (script/prerender.ts); attach to that HTML instead of redrawing it.
+    if (rootElement.hasChildNodes()) {
+      hydrateRoot(rootElement, app);
+    } else {
+      createRoot(rootElement).render(app);
+    }
     console.log("App rendered successfully");
   } catch (error) {
     console.error("Error rendering app:", error);

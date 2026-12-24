@@ -74,7 +74,7 @@ export default function AssuranceSoc2() {
         { title: "SOC 2 Type 1 & 2", subtitle: "Prove your security controls to close enterprise deals.", case: "soc2" },
         { title: "M&A Diligence", subtitle: "Prepare your financials for sale or acquisition.", case: "ma" },
         { title: "Grant Compliance", subtitle: "Non-profit single audits and grant expenditure reporting.", case: "grant" },
-        { title: "General Advisory", subtitle: "Not sure? Let's discuss your specific requirements.", link: "/start" }
+        { title: "General Advisory", subtitle: "Not sure? Let's discuss your specific requirements.", link: "/contact" }
     ];
 
     return (
@@ -145,7 +145,7 @@ export default function AssuranceSoc2() {
                         transition={{ delay: 0.4 }}
                         className="mt-6"
                     >
-                        <Link href="/start" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
+                        <Link href="/contact" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
                             Not sure which report you need? Start Here.
                         </Link>
                     </motion.div>
@@ -451,7 +451,7 @@ export default function AssuranceSoc2() {
                         </a>
                     </div>
                     <div className="mt-8">
-                        <Link href="/start" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
+                        <Link href="/contact" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
                             Not sure? Start Here
                         </Link>
                     </div>

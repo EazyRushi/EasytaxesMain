@@ -74,7 +74,7 @@ export default function UsFormation() {
         { title: "Foreign Founder", subtitle: "Start a US company remotely without visiting the US.", case: "foreign" },
         { title: "Freelancer", subtitle: "Protect your personal assets by wrapping your work in an LLC.", case: "freelance" },
         { title: "Real Estate", subtitle: "Hold property in a dedicated LLC for liability protection.", case: "realestate" },
-        { title: "General Advisory", subtitle: "Not sure which entity is right for you? Let's talk.", link: "/start" }
+        { title: "General Advisory", subtitle: "Not sure which entity is right for you? Let's talk.", link: "/contact" }
     ];
 
     return (
@@ -145,7 +145,7 @@ export default function UsFormation() {
                         transition={{ delay: 0.4 }}
                         className="mt-6"
                     >
-                        <Link href="/start" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
+                        <Link href="/contact" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
                             Not sure... LLC or C-Corp? Start Here.
                         </Link>
                     </motion.div>
@@ -448,7 +448,7 @@ export default function UsFormation() {
                         </a>
                     </div>
                     <div className="mt-8">
-                        <Link href="/start" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
+                        <Link href="/contact" className="text-blue-100 hover:text-white underline underline-offset-4 font-medium">
                             Not sure? Start Here
                         </Link>
                     </div>

@@ -94,7 +94,7 @@ export default function TaxResolution() {
         { title: "Have Unfiled Returns", case: "unfiled" },
         { title: "Owe Back Taxes", case: "debt" },
         { title: "Payroll Tax Issues", case: "payroll" },
-        { title: "General Advisory", link: "/start" },
+        { title: "General Advisory", link: "/contact" },
     ];
 
     return (
@@ -159,7 +159,7 @@ export default function TaxResolution() {
                         transition={{ delay: 0.4 }}
                         className="mt-6"
                     >
-                        <Link href="/start" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
+                        <Link href="/contact" className="text-sm text-white/90 hover:text-white underline underline-offset-4">
                             Not sure... which service? Start Here.
                         </Link>
                     </motion.div>

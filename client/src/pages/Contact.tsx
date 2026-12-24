@@ -79,9 +79,9 @@ export default function Contact() {
               transition={{ duration: 0.6 }}
             >
               <p className="text-xs uppercase tracking-widest text-slate-400 mb-4">CONTACT US</p>
-              <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 mb-8 md:mb-10 tracking-tight leading-tight max-w-3xl">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 mb-8 md:mb-10 tracking-tight leading-tight max-w-3xl">
                 Have questions? We're here to help.
-              </h2>
+              </h1>
             </motion.div>
           </div>
 

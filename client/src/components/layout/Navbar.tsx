@@ -322,7 +322,7 @@ export function Navbar() {
             ))}
           </div>
           <div className="flex flex-col gap-3">
-            <Link href="/start" onClick={() => setIsOpen(false)}>
+            <Link href="/contact" onClick={() => setIsOpen(false)}>
               <Button className="w-full bg-brand-gradient text-white font-bold h-12 rounded-xl">
                 Get Started
               </Button>
