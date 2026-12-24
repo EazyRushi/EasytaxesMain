@@ -8,7 +8,9 @@ import { BLOG_TOPICS, type BasicsListItem, type BlogTopic } from "@shared/blog";
 
 export default function BasicsIndex() {
   const search = useSearch();
-  const t = new URLSearchParams(search).get("topic");
+  const params = new URLSearchParams(search);
+  const t = params.get("topic");
+  const q = params.get("q") ?? undefined;
   const topic = BLOG_TOPICS.some((x) => x.slug === t) ? (t as BlogTopic) : undefined;
   const { data } = useQuery({ queryKey: ["basics"], queryFn: () => getJson<{ pages: BasicsListItem[] }>("/api/basics").then((d) => d.pages) });
 
@@ -16,6 +18,6 @@ export default function BasicsIndex() {
     document.title = "US Tax Basics, Explained | Eazytaxes";
   }, []);
 
-  const html = useMemo(() => basicsIndexPageHtml((data ?? []).map(listBasics), topic), [data, topic]);
+  const html = useMemo(() => basicsIndexPageHtml((data ?? []).map(listBasics), topic, q), [data, topic, q]);
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }

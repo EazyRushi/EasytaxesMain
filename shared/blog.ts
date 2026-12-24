@@ -57,6 +57,8 @@ export interface Topic {
 
 export interface PostListItem {
   meta?: { topic?: BlogTopic; glance?: Glance };
+  /** Estimated reading time in minutes. */
+  minutes?: number;
   slug: string;
   title: string;
   description: string;

@@ -8,7 +8,9 @@ import { BLOG_TOPICS, type BlogTopic } from "../../shared/blog";
 
 // GET /basics — all basics guides, grouped by category.
 export async function onRequestGet({ request, env }: PagesContext) {
-  const t = new URL(request.url).searchParams.get("topic");
+  const params = new URL(request.url).searchParams;
+  const t = params.get("topic");
+  const q = params.get("q") ?? undefined;
   const topic = BLOG_TOPICS.some((x) => x.slug === t) ? (t as BlogTopic) : undefined;
   const pages = await listBasics(env).catch((err) => {
     console.error("basics list failed", err);
@@ -33,6 +35,6 @@ export async function onRequestGet({ request, env }: PagesContext) {
         },
       ],
     },
-    basicsIndexPageHtml(pages.map(basicsItem), topic),
+    basicsIndexPageHtml(pages.map(basicsItem), topic, q),
   );
 }

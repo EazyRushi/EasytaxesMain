@@ -182,6 +182,9 @@ export interface ListPost {
   topic?: BlogTopic;
   fallbackTopic: string;
   date: string;
+  minutes?: number;
+  /** Article photo (Unsplash) if it has one; otherwise the branded cover is used. */
+  image?: { thumb: string; url: string; alt: string };
 }
 export interface ListBasics {
   slug: string;
@@ -200,16 +203,89 @@ function topicsNav(base: "/blog" | "/basics", active?: BlogTopic) {
 const basicsRow = (b: ListBasics) =>
   `<a class="ezb-row" href="/basics/${esc(b.slug)}"><span class="ezb-row-title">${esc(b.title)}</span><span class="ezb-row-topic">${esc(topicLabel(b.topic) ?? b.fallbackTopic)}</span></a>`;
 
-export function blogHomeHtml(posts: ListPost[], basics: ListBasics[], active?: BlogTopic): string {
-  const shownPosts = active ? posts.filter((p) => p.topic === active) : posts;
-  const shownBasics = (active ? basics.filter((b) => b.topic === active) : basics).slice(0, 8);
-  const cards = shownPosts.length
-    ? shownPosts
-        .map(
-          (p) => `<a class="ezb-card" href="/blog/${esc(p.slug)}"><span class="ezb-card-title">${esc(p.title)}</span><span>${esc(p.description)}</span><span class="ezb-card-meta">${esc(topicLabel(p.topic) ?? p.fallbackTopic)}. ${esc(formatDate(p.date))}</span></a>`,
-        )
-        .join("")
-    : `<p class="ezb-empty">No articles on this topic yet.</p>`;
+const matches = (q: string, ...fields: string[]) => {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = fields.join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
+};
+
+function topicChips(base: "/blog" | "/basics", counts: Map<string, number>, total: number, active?: BlogTopic, q?: string) {
+  const qs = (topic?: string) => {
+    const p = new URLSearchParams();
+    if (topic) p.set("topic", topic);
+    if (q) p.set("q", q);
+    const str = p.toString();
+    return str ? `${base}?${str}` : base;
+  };
+  const chip = (href: string, label: string, n: number, on: boolean) =>
+    `<a class="ezb-chip" href="${href}"${on ? ' aria-current="page"' : ""}>${esc(label)}<span>${n}</span></a>`;
+  return `<nav class="ezb-chips" aria-label="Filter by topic">${chip(qs(), "All", total, !active)}${BLOG_TOPICS.map((t) =>
+    chip(qs(t.slug), t.label, counts.get(t.slug) ?? 0, active === t.slug),
+  ).join("")}</nav>`;
+}
+
+function searchForm(action: "/blog" | "/basics", q: string | undefined, active: BlogTopic | undefined, placeholder: string) {
+  return `<form class="ezb-search" role="search" action="${action}" method="get">
+<label for="ezb-q" class="ezb-sr">Search</label>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<input id="ezb-q" name="q" type="search" value="${esc(q ?? "")}" placeholder="${esc(placeholder)}" autocomplete="off" />
+${active ? `<input type="hidden" name="topic" value="${active}" />` : ""}
+<button type="submit">Search</button>
+</form>`;
+}
+
+const postMeta = (p: ListPost) =>
+  `<span class="ezb-tile-meta"><span class="ezb-pill">${esc(topicLabel(p.topic) ?? p.fallbackTopic)}</span><span>${esc(formatDate(p.date))}${p.minutes ? ` · ${p.minutes} min read` : ""}</span></span>`;
+
+function featureCard(p: ListPost) {
+  return `<a class="ezb-feature" href="/blog/${esc(p.slug)}">
+<span class="ezb-feature-media${p.image ? " ezb-feature-media--photo" : ""}"><img src="${esc(p.image?.url ?? `/blog/cover/${p.slug}.png`)}" alt="${esc(p.image?.alt ?? "")}" width="1200" height="630" /></span>
+<span class="ezb-feature-body">
+<span class="ezb-eyebrow">Latest</span>
+<span class="ezb-feature-title">${esc(p.title)}</span>
+<span class="ezb-feature-desc">${esc(p.description)}</span>
+${postMeta(p)}
+<span class="ezb-read">Read the article <span aria-hidden="true">→</span></span>
+</span>
+</a>`;
+}
+
+function tileCard(p: ListPost) {
+  return `<a class="ezb-tile" href="/blog/${esc(p.slug)}">
+<img src="${esc(p.image?.thumb ?? `/blog/cover/${p.slug}.png`)}" alt="${esc(p.image?.alt ?? "")}" width="1200" height="630" loading="lazy" />
+<span class="ezb-tile-body">
+${postMeta(p)}
+<span class="ezb-tile-title">${esc(p.title)}</span>
+<span class="ezb-tile-desc">${esc(p.description)}</span>
+</span>
+</a>`;
+}
+
+export function blogHomeHtml(posts: ListPost[], basics: ListBasics[], active?: BlogTopic, q?: string): string {
+  const query = q?.trim().slice(0, 80) || undefined;
+  const searched = query ? posts.filter((p) => matches(query, p.title, p.description, topicLabel(p.topic) ?? p.fallbackTopic)) : posts;
+  const counts = new Map<string, number>();
+  for (const p of searched) if (p.topic) counts.set(p.topic, (counts.get(p.topic) ?? 0) + 1);
+  const shown = active ? searched.filter((p) => p.topic === active) : searched;
+  const basicsShown = (active ? basics.filter((b) => b.topic === active) : basics)
+    .filter((b) => !query || matches(query, b.title, topicLabel(b.topic) ?? b.fallbackTopic))
+    .slice(0, 10);
+
+  const label = active ? topicLabel(active) : undefined;
+  const summary = query
+    ? `${shown.length} ${shown.length === 1 ? "article" : "articles"} for “${esc(query)}”${label ? ` in ${esc(label)}` : ""}`
+    : label
+      ? `${shown.length} ${shown.length === 1 ? "article" : "articles"} in ${esc(label)}`
+      : `${shown.length} ${shown.length === 1 ? "article" : "articles"}`;
+  const clear = query || active ? ` <a class="ezb-clear" href="/blog">Clear</a>` : "";
+
+  const [first, ...rest] = shown;
+  const listHtml = !shown.length
+    ? `<div class="ezb-emptybox"><p><strong>No articles match yet.</strong></p><p>Try another word or topic, or browse the basics guides below.</p></div>`
+    : !query && !active
+      ? `${featureCard(first)}${rest.length ? `<h2 class="ezb-h2">More articles</h2><div class="ezb-grid">${rest.map(tileCard).join("")}</div>` : ""}`
+      : `<div class="ezb-grid">${shown.map(tileCard).join("")}</div>`;
+
   return `<div class="ezb ezb--home">
 <aside class="ezb-panel">
 <a class="ezb-brand" href="/blog">Eazytaxes</a>
@@ -218,15 +294,27 @@ ${cta("Have a question?", "Tell us your situation and we will point you to the r
 </aside>
 <main class="ezb-main">
 ${mainNav("blog")}
-<div class="ezb-intro"><h1>Tax news, in plain words</h1><p>What changed, who it affects and what to do next.</p></div>
-<section class="ezb-list"><h2>${active ? esc(topicLabel(active) ?? "Latest") : "Latest"}</h2>${cards}</section>
-${shownBasics.length ? `<section class="ezb-rows"><h2>Start with the basics</h2>${shownBasics.map(basicsRow).join("")}<a class="ezb-more" href="/basics${active ? `?topic=${active}` : ""}">See all basics guides</a></section>` : ""}
+<div class="ezb-intro"><h1>Tax news, in plain words</h1><p>What changed, who it affects and what to do next. Every article links to its official source.</p></div>
+<div class="ezb-browse">
+${searchForm("/blog", query, active, "Search articles, e.g. FBAR, Form 5472, H-1B")}
+${topicChips("/blog", counts, searched.length, active, query)}
+<p class="ezb-results" role="status">${summary}${clear}</p>
+</div>
+<section class="ezb-posts" aria-label="Articles">${listHtml}</section>
+${basicsShown.length ? `<section class="ezb-rows"><h2>Start with the basics</h2><p class="ezb-rows-intro">Plain-English guides to the questions our clients ask most.</p><div class="ezb-rows-grid">${basicsShown.map(basicsRow).join("")}</div><a class="ezb-more" href="/basics${active ? `?topic=${active}` : ""}">See all basics guides <span aria-hidden="true">→</span></a></section>` : ""}
 </main>
 </div>`;
 }
 
-export function basicsIndexPageHtml(basics: ListBasics[], active?: BlogTopic): string {
-  const shown = active ? basics.filter((b) => b.topic === active) : basics;
+export function basicsIndexPageHtml(basics: ListBasics[], active?: BlogTopic, q?: string): string {
+  const query = q?.trim().slice(0, 80) || undefined;
+  const searched = query ? basics.filter((b) => matches(query, b.title, topicLabel(b.topic) ?? b.fallbackTopic)) : basics;
+  const counts = new Map<string, number>();
+  for (const b of searched) if (b.topic) counts.set(b.topic, (counts.get(b.topic) ?? 0) + 1);
+  const shown = active ? searched.filter((b) => b.topic === active) : searched;
+  const label = active ? topicLabel(active) : undefined;
+  const summary = `${shown.length} ${shown.length === 1 ? "guide" : "guides"}${query ? ` for “${esc(query)}”` : ""}${label ? ` in ${esc(label)}` : ""}`;
+  const clear = query || active ? ` <a class="ezb-clear" href="/basics">Clear</a>` : "";
   return `<div class="ezb ezb--home">
 <aside class="ezb-panel">
 <a class="ezb-brand" href="/blog">Eazytaxes</a>
@@ -236,7 +324,12 @@ ${cta("Have a question?", "Tell us your situation and we will point you to the r
 <main class="ezb-main">
 ${mainNav("basics")}
 <div class="ezb-intro"><h1>Tax basics, explained</h1><p>Plain-English guides to the questions our clients ask most, with the official sources.</p></div>
-<section class="ezb-rows"><h2>${active ? esc(topicLabel(active) ?? "All guides") : `All guides (${shown.length})`}</h2>${shown.length ? shown.map(basicsRow).join("") : `<p class="ezb-empty">No guides on this topic yet.</p>`}</section>
+<div class="ezb-browse">
+${searchForm("/basics", query, active, "Search guides, e.g. ITIN, S corp, PFIC")}
+${topicChips("/basics", counts, searched.length, active, query)}
+<p class="ezb-results" role="status">${summary}${clear}</p>
+</div>
+<section class="ezb-rows">${shown.length ? `<div class="ezb-rows-grid">${shown.map(basicsRow).join("")}</div>` : `<div class="ezb-emptybox"><p><strong>No guides match yet.</strong></p><p>Try another word or topic.</p></div>`}</section>
 </main>
 </div>`;
 }

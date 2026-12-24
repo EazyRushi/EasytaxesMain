@@ -8,7 +8,9 @@ import { BLOG_TOPICS, type BasicsListItem, type BlogTopic } from "@shared/blog";
 
 export default function BlogIndex() {
   const search = useSearch();
-  const t = new URLSearchParams(search).get("topic");
+  const params = new URLSearchParams(search);
+  const t = params.get("topic");
+  const q = params.get("q") ?? undefined;
   const topic = BLOG_TOPICS.some((x) => x.slug === t) ? (t as BlogTopic) : undefined;
   const posts = useQuery({ queryKey: ["blog-posts"], queryFn: () => fetchPosts(50) });
   const basics = useQuery({ queryKey: ["basics"], queryFn: () => getJson<{ pages: BasicsListItem[] }>("/api/basics").then((d) => d.pages) });
@@ -18,8 +20,8 @@ export default function BlogIndex() {
   }, []);
 
   const html = useMemo(
-    () => blogHomeHtml((posts.data ?? []).map(listPost), (basics.data ?? []).map(listBasics), topic),
-    [posts.data, basics.data, topic],
+    () => blogHomeHtml((posts.data ?? []).map(listPost), (basics.data ?? []).map(listBasics), topic, q),
+    [posts.data, basics.data, topic, q],
   );
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }

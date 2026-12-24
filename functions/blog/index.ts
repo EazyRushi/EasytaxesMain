@@ -8,7 +8,9 @@ import { BLOG_TOPICS, type BlogTopic } from "../../shared/blog";
 
 // GET /blog?topic=international-tax — blog home (theme A): latest articles and basics guides.
 export async function onRequestGet({ request, env }: PagesContext) {
-  const t = new URL(request.url).searchParams.get("topic");
+  const params = new URL(request.url).searchParams;
+  const t = params.get("topic");
+  const q = params.get("q") ?? undefined;
   const topic = BLOG_TOPICS.some((x) => x.slug === t) ? (t as BlogTopic) : undefined;
   const [posts, basics] = await Promise.all([
     listPublished(env, 50).catch((err) => (console.error("blog list failed", err), [])),
@@ -33,6 +35,6 @@ export async function onRequestGet({ request, env }: PagesContext) {
         },
       ],
     },
-    blogHomeHtml(posts.map(listPost), basics.map(basicsItem), topic),
+    blogHomeHtml(posts.map(listPost), basics.map(basicsItem), topic, q),
   );
 }
