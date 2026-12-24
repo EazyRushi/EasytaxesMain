@@ -1,0 +1,476 @@
+{
+  "1099-nec-rules": [
+    {
+      "label": "Who needs this",
+      "value": "Businesses that paid a US contractor $2,000 or more for services"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 1099-NEC"
+    },
+    {
+      "label": "Deadline",
+      "value": "February 1, 2027, for 2026 payments"
+    }
+  ],
+  "audit-review-compilation": [
+    {
+      "label": "Who needs this",
+      "value": "Businesses whose lenders, investors, regulators or parent company require it"
+    }
+  ],
+  "bookkeeping-basics": [
+    {
+      "label": "Form or rule",
+      "value": "Monthly close checklist"
+    },
+    {
+      "label": "Deadline",
+      "value": "Aim to finish by the 15th of the next month."
+    }
+  ],
+  "business-tax-deadlines": [
+    {
+      "label": "Who needs this",
+      "value": "Calendar-year businesses, including partnerships, S corporations and C corporations"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Forms 1065 and 1120-S"
+    },
+    {
+      "label": "Deadline",
+      "value": "March 15, 2027"
+    }
+  ],
+  "contractor-or-employee": [
+    {
+      "label": "Who needs this",
+      "value": "Businesses deciding whether a worker is a contractor or employee"
+    },
+    {
+      "label": "Form or rule",
+      "value": "IRS test: behavior, money and the relationship"
+    }
+  ],
+  "crypto-taxes": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone who sells, swaps or spends crypto, or receives staking income"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 1099-DA"
+    }
+  ],
+  "delaware-franchise-tax": [
+    {
+      "label": "Who needs this",
+      "value": "Delaware corporations; LLCs and LPs pay $400 flat"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Annual report and franchise tax"
+    },
+    {
+      "label": "Deadline",
+      "value": "March 1 (corporations); June 1 (LLC or LP)"
+    }
+  ],
+  "fbar": [
+    {
+      "label": "Who needs this",
+      "value": "US persons whose foreign accounts together exceeded $10,000 at any time"
+    },
+    {
+      "label": "Form or rule",
+      "value": "FBAR, filed online with FinCEN"
+    },
+    {
+      "label": "Deadline",
+      "value": "April 15, with an automatic extension to October 15"
+    }
+  ],
+  "first-year-h1b-tax-return": [
+    {
+      "label": "Who needs this",
+      "value": "People in the year they move, often nonresident part-year, resident the rest"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Dual status; choose to treat spouse as US resident"
+    }
+  ],
+  "foreign-earned-income-exclusion": [
+    {
+      "label": "Who needs this",
+      "value": "A US citizen or green card holder working outside the US"
+    },
+    {
+      "label": "Form or rule",
+      "value": "File a US return and Form 2555"
+    },
+    {
+      "label": "Deadline",
+      "value": "June 15: automatic filing date for people living abroad"
+    }
+  ],
+  "foreign-qualification": [
+    {
+      "label": "Who needs this",
+      "value": "Companies formed in one state but really operating in another"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Certificate of Authority"
+    }
+  ],
+  "form-3520-foreign-gifts": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone receiving over $100,000 in a year from a nonresident person"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 3520"
+    },
+    {
+      "label": "Deadline",
+      "value": "April 15, or June 15 if you live abroad"
+    }
+  ],
+  "form-5472-foreign-owned-llc": [
+    {
+      "label": "Who needs this",
+      "value": "US LLC 100% owned by one person or company outside the US"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 5472 with a pro forma Form 1120"
+    },
+    {
+      "label": "Deadline",
+      "value": "April 15 for a calendar-year LLC"
+    }
+  ],
+  "form-8938-fatca": [
+    {
+      "label": "Who needs this",
+      "value": "People whose foreign financial assets are above a limit"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 8938"
+    },
+    {
+      "label": "Deadline",
+      "value": "With the return, including extensions"
+    }
+  ],
+  "fractional-cfo": [
+    {
+      "label": "Who needs this",
+      "value": "Companies whose decisions have become bigger than their bookkeeping"
+    },
+    {
+      "label": "Form or rule",
+      "value": "13-week cash forecast"
+    }
+  ],
+  "home-office-vehicle-deduction": [
+    {
+      "label": "Who needs this",
+      "value": "Self-employed people who use part of their home only for work"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Simple method: $5 per square foot, up to 300"
+    }
+  ],
+  "how-llcs-are-taxed": [
+    {
+      "label": "Who needs this",
+      "value": "LLC owners: one-owner LLCs and LLCs with two or more owners"
+    },
+    {
+      "label": "Form or rule",
+      "value": "LLC is a legal form, not a tax type"
+    }
+  ],
+  "indian-income-us-tax-return": [
+    {
+      "label": "Who needs this",
+      "value": "US citizen, green card holder or US tax resident with Indian income"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 1116 foreign tax credit"
+    }
+  ],
+  "irs-notice-cp2000": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone who got an IRS notice, such as CP2000 or CP14"
+    },
+    {
+      "label": "Form or rule",
+      "value": "CP2000: agree, or disagree with proof"
+    },
+    {
+      "label": "Deadline",
+      "value": "Reply by the date on the notice"
+    }
+  ],
+  "itin-h4-spouse": [
+    {
+      "label": "Who needs this",
+      "value": "Someone who must be on a US tax return but cannot get an SSN"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form W-7 attached to the tax return"
+    }
+  ],
+  "llc-or-c-corporation": [
+    {
+      "label": "Who needs this",
+      "value": "Non-US founders choosing between an LLC and a C corporation"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 1120, plus Form 5472 where needed"
+    },
+    {
+      "label": "Deadline",
+      "value": "For a calendar year, April 15, with extension on Form 7004"
+    }
+  ],
+  "nre-nro-fcnr-us-tax": [
+    {
+      "label": "Who needs this",
+      "value": "NRIs who are US tax residents with NRE, NRO or FCNR accounts"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Report interest on Schedule B"
+    }
+  ],
+  "payroll-taxes-for-employers": [
+    {
+      "label": "Who needs this",
+      "value": "Employers who hire an employee"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 941 every quarter"
+    },
+    {
+      "label": "Deadline",
+      "value": "End of the month after each quarter"
+    }
+  ],
+  "pfic-indian-mutual-funds": [
+    {
+      "label": "Who needs this",
+      "value": "US tax residents holding Indian mutual funds"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 8621, one for each fund"
+    }
+  ],
+  "qbi-deduction": [
+    {
+      "label": "Who needs this",
+      "value": "Owners of sole proprietorships, partnerships, S corporations and most LLCs"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 8995, or Form 8995-A above the limit"
+    }
+  ],
+  "quarterly-estimated-taxes": [
+    {
+      "label": "Who needs this",
+      "value": "If you expect to owe $1,000 or more after withholding"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Pay smaller of 90% this year or 100% last year"
+    },
+    {
+      "label": "Deadline",
+      "value": "April 15, 2027"
+    }
+  ],
+  "rd-tax-credit-section-174": [
+    {
+      "label": "Who needs this",
+      "value": "Startups with US research and software development costs"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 6765"
+    },
+    {
+      "label": "Deadline",
+      "value": "On a return filed on time, including extensions"
+    }
+  ],
+  "rental-property-taxes": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone who receives rent from a rental property"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Schedule E"
+    }
+  ],
+  "s-corp-election": [
+    {
+      "label": "Who needs this",
+      "value": "When your profit is well above a fair salary for your work"
+    },
+    {
+      "label": "Form or rule",
+      "value": "File Form 2553"
+    },
+    {
+      "label": "Deadline",
+      "value": "Within 2 months and 15 days from start of tax year"
+    }
+  ],
+  "sales-tax-nexus": [
+    {
+      "label": "Who needs this",
+      "value": "Online sellers with nexus in a state, including sellers outside the US"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Economic nexus: sales above the state's limit"
+    },
+    {
+      "label": "Deadline",
+      "value": "Register before you start collecting"
+    }
+  ],
+  "section-89a-401k-ira-india": [
+    {
+      "label": "Who needs this",
+      "value": "Full India residents who opened US, UK, Canada or Australia retirement accounts"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Section 158 with Form 40"
+    },
+    {
+      "label": "Deadline",
+      "value": "On or before the due date of your Indian return"
+    }
+  ],
+  "self-employment-tax": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone earning $400 or more of net profit from self-employment"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Schedule C and Schedule SE with Form 1040"
+    }
+  ],
+  "sell-property-india-us-tax": [
+    {
+      "label": "Who needs this",
+      "value": "A US tax resident who sells Indian property"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Claim the credit on Form 1116"
+    }
+  ],
+  "small-business-tax-deductions": [
+    {
+      "label": "Form or rule",
+      "value": "Deduct ordinary and necessary business costs"
+    }
+  ],
+  "soc-2-type-1-vs-type-2": [
+    {
+      "label": "Form or rule",
+      "value": "SOC 2 report by an independent CPA firm"
+    }
+  ],
+  "standard-vs-itemized-deductions": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone choosing between the standard deduction and itemizing"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Take the larger of standard or itemized total"
+    }
+  ],
+  "stock-options-rsu-tax": [
+    {
+      "label": "Who needs this",
+      "value": "Tech employees with RSUs, ISOs, NSOs or ESPP shares"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Correct the cost on Form 8949"
+    },
+    {
+      "label": "Deadline",
+      "value": "File the 83(b) election within 30 days"
+    }
+  ],
+  "streamlined-filing-procedures": [
+    {
+      "label": "Who needs this",
+      "value": "Individuals whose mistake was non-willful"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Streamlined Filing Procedures: 3 years returns, 6 years FBARs"
+    }
+  ],
+  "tax-extension-late-penalties": [
+    {
+      "label": "Who needs this",
+      "value": "Anyone who cannot file on time, even if you cannot pay"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 4868"
+    },
+    {
+      "label": "Deadline",
+      "value": "Tax still due April 15; extended filing date October 15, 2027"
+    }
+  ],
+  "us-llc-from-india": [
+    {
+      "label": "Who needs this",
+      "value": "Indian residents owning a US LLC; one foreign owner"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Form 5472 with a pro forma Form 1120"
+    },
+    {
+      "label": "Deadline",
+      "value": "April 15"
+    }
+  ],
+  "us-tax-residency": [
+    {
+      "label": "Who needs this",
+      "value": "US citizens, green card holders, or those passing the substantial presence test"
+    },
+    {
+      "label": "Form or rule",
+      "value": "Substantial presence test"
+    }
+  ]
+}
