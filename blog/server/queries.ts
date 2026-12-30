@@ -1,6 +1,6 @@
 // SQL used by the blog functions. Runs as the blog_web role.
 
-import type { BasicsListItem, BasicsPage, CheckReport, PostImage, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
+import type { BasicsListItem, BasicsPage, CheckReport, PostListItem, PublicPost, ReviewPost, PostStatus, Topic } from "../../shared/blog";
 import { extractFacts } from "../worker/facts";
 import { weakPhrases } from "../worker/quality";
 import { factCheckText } from "../worker/links";
@@ -18,7 +18,7 @@ function isoDates<T>(rows: Record<string, unknown>[]): T[] {
 export async function listPublished(env: Env, limit = 20, before?: string): Promise<PostListItem[]> {
   const sql = db(env);
   const rows = await sql`
-    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.image, p.meta, p.published_at,
+    select p.slug, p.title, p.description, p.tags, s.name as source_name, p.meta, p.published_at,
            greatest(1, round(length(p.body_md) / 1100.0))::int as minutes
     from posts p join sources s on s.key = p.source_key
     where p.status = 'published' and p.kind = 'blog' and (${before ?? null}::timestamptz is null or p.published_at < ${before ?? null}::timestamptz)
@@ -31,7 +31,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
   const sql = db(env);
   const rows = await sql`
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title,
-           s.name as source_name, p.disclaimer, p.sources, p.image, p.meta, p.published_at, p.updated_at
+           s.name as source_name, p.disclaimer, p.sources, p.meta, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.status = 'published' and p.kind = 'blog'`;
   return isoDates<PublicPost>(rows)[0] ?? null;
@@ -39,7 +39,7 @@ export async function getPublished(env: Env, slug: string): Promise<PublicPost |
 
 const REVIEW_COLUMNS = `
   p.id, p.slug, p.title, p.description, p.body_md, p.tags, p.status, p.source_key, p.source_url,
-  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.image, p.kind, p.meta, p.topic_id, p.checks, p.checks_passed, p.model,
+  p.source_title, s.name as source_name, p.disclaimer, p.sources, p.kind, p.meta, p.topic_id, p.checks, p.checks_passed, p.model,
   p.created_at, p.updated_at, p.reviewed_by, p.reviewed_at, p.review_note, p.published_at`;
 
 export async function listForReview(env: Env, statuses: PostStatus[], kind: "blog" | "basics" = "blog"): Promise<ReviewPost[]> {
@@ -65,7 +65,6 @@ export async function getForReview(env: Env, id: string): Promise<ReviewPost> {
 
 export interface PostEdit {
   /** undefined = unchanged, null = remove the photo. */
-  image?: PostImage | null;
   title?: string;
   description?: string;
   body_md?: string;
@@ -111,7 +110,6 @@ export async function editPost(env: Env, id: string, edit: PostEdit, reviewer: s
           body_md = coalesce(${edit.body_md ?? null}, body_md),
           slug = coalesce(${edit.slug ?? null}, slug),
           tags = coalesce(${edit.tags ?? null}::text[], tags),
-          image = case when ${edit.image !== undefined} then ${edit.image ? JSON.stringify(edit.image) : null}::jsonb else image end,
           checks = ${JSON.stringify(checks)}::jsonb,
           checks_passed = ${current.kind === "basics" ? true : passes(checks)}
         where id = ${id}`,
@@ -252,7 +250,7 @@ export async function getBasics(env: Env, slug: string): Promise<BasicsPage | nu
   const sql = db(env);
   const rows = await sql`
     select p.slug, p.title, p.description, p.body_md, p.tags, p.source_url, p.source_title, s.name as source_name,
-           p.disclaimer, p.sources, p.image, p.meta, p.published_at, p.updated_at
+           p.disclaimer, p.sources, p.meta, p.published_at, p.updated_at
     from posts p join sources s on s.key = p.source_key
     where p.slug = ${slug} and p.kind = 'basics' and p.status = 'published'`;
   return isoDates<BasicsPage>(rows)[0] ?? null;

@@ -1,6 +1,6 @@
 name: Blog publisher
 
-# Publishes approved posts at their slots: 8:00, 10:30, 13:00, 15:30 and 18:00 US Eastern,
+# Publishes approved posts, and drafts that passed every check, at their slots: 8:00, 10:30, 13:00, 15:30 and 18:00 US Eastern,
 # one per slot, up to the daily limit. Runs every 30 minutes through the US day; each run
 # publishes at most one post, and only if a slot has come due.
 on:
@@ -37,4 +37,6 @@ jobs:
         env:
           BLOG_DB_URL_PUBLISHER: ${{ secrets.BLOG_DB_URL_PUBLISHER }}
           PUBLISH_LIMIT: ${{ vars.PUBLISH_LIMIT || '5' }}
+          # Set the repository variable AUTO_PUBLISH to false to publish only approved posts.
+          AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'true' }}
         run: pnpm blog:publish ${{ inputs.dry_run && '--dry-run' || '' }}

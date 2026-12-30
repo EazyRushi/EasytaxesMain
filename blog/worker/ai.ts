@@ -146,9 +146,6 @@ const DraftSchema = z.object({
   at_a_glance: z
     .array(z.object({ label: z.string(), value: z.string().describe("Under 15 words, taken from the source") }))
     .describe("Exactly 3 items for the side panel. News: 'Who is affected', 'Which returns', 'What changes'. Explainers: 'Who needs this', 'Form or rule', 'Deadline'. Leave an item out if the source doesn't support it."),
-  image_query: z
-    .string()
-    .describe("2 to 4 words for a stock photo search that suits the article, concrete and visual (e.g. 'tax documents desk', 'small business owner laptop'). No brand names, flags of specific countries, or text."),
 });
 export type Draft = z.infer<typeof DraftSchema>;
 

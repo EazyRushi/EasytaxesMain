@@ -11,7 +11,6 @@ import {
   ExternalLink,
   FileText,
   History as HistoryIcon,
-  Image as ImageIcon,
   Inbox,
   ListTodo,
   LogOut,
@@ -37,7 +36,7 @@ import {
   signUpWithEmail,
   verifyEmailCode,
 } from "@/lib/reviewer-auth";
-import { PUBLISH_SLOTS_ET, coverUrl, formatDate, renderMarkdown, withUtm, type PostImage, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
+import { PUBLISH_SLOTS_ET, formatDate, renderMarkdown, type PostStatus, type ReviewPost, type Topic, type TopicKind } from "@shared/blog";
 
 type PostTab = "waiting" | "scheduled" | "published" | "rejected";
 type Tab = PostTab | "topics" | "basics";
@@ -115,7 +114,6 @@ function PostCard({ post, selected, onSelect }: { post: ReviewPost; selected: bo
         selected ? "border-cyan-400 shadow-md shadow-cyan-500/10" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
       }`}
     >
-      <img src={post.image?.thumb ?? coverUrl(post.id)} alt="" width={96} height={54} loading="lazy" className="w-24 h-[54px] shrink-0 rounded-md object-cover bg-slate-100" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 min-w-0">
           <StatusPill status={post.status} />
@@ -330,10 +328,10 @@ export default function BlogReview() {
                     ))}
                   </div>
                 )}
-                {tab === "scheduled" && (
+                {(tab === "scheduled" || tab === "waiting") && (
                   <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-900">
-                    Approved posts publish on their own at {PUBLISH_SLOTS_ET.map((t) => t.replace(/^0/, "")).join(", ")} (US Eastern), one at a time,
-                    oldest approval first, up to {quota.limit} a day. Use <b>Publish now</b> to skip the queue, or <b>Unschedule</b> to take one back.
+                    Posts publish on their own at {PUBLISH_SLOTS_ET.map((t) => t.replace(/^0/, "")).join(", ")} (US Eastern), one per slot, up to {quota.limit} a day:
+                    approved posts first, then drafts that passed every check. Held drafts wait for you. Use <b>Publish now</b> to skip the queue, or <b>Unschedule</b> to take one back.
                   </p>
                 )}
                 <ul className="grid grid-cols-1 gap-2 min-w-0 lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:pr-1">
@@ -602,7 +600,7 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
   const needsNote = !post.checks_passed;
 
   const issues = issueCount(post);
-  const [panel, setPanel] = useState<"checks" | "quotes" | "images" | "history">(post.checks_passed || post.kind === "basics" ? "quotes" : "checks");
+  const [panel, setPanel] = useState<"checks" | "quotes" | "history">(post.checks_passed || post.kind === "basics" ? "quotes" : "checks");
   const matched = facts.length - missing.length;
   const sources = postSources(post).filter((s) => s.url);
   const publicUrl = post.kind === "basics" ? `/basics/${post.slug}` : `/blog/${post.slug}`;
@@ -610,7 +608,6 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
   const PANELS: { id: typeof panel; label: string; icon: typeof Quote; badge?: string }[] = [
     { id: "checks", label: "Checks", icon: ShieldCheck, badge: post.kind === "basics" ? undefined : issues ? String(issues) : "✓" },
     { id: "quotes", label: "Sources", icon: Quote, badge: facts.length ? `${matched}/${facts.length}` : undefined },
-    { id: "images", label: "Images", icon: ImageIcon },
     { id: "history", label: "History", icon: HistoryIcon, badge: history.length ? String(history.length) : undefined },
   ];
 
@@ -735,7 +732,6 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
             </div>
           ) : (
             <article className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              <img src={post.image?.url ?? coverUrl(post.id)} alt={post.image?.alt ?? ""} width={1600} height={900} className="w-full aspect-[16/8] object-cover bg-slate-100" />
               <div className="p-5 sm:p-8">
                 <p className="text-xs font-semibold uppercase tracking-widest text-cyan-700">
                   {post.kind === "basics" ? post.meta.category : `${post.topic_id ? "Evergreen" : "News"} · ${post.source_name}`}
@@ -857,17 +853,6 @@ function Editor({ post, onUpdated, limitReached }: { post: ReviewPost; onUpdated
               </div>
             )}
 
-            {panel === "images" && (
-              <PhotoCard
-                post={post}
-                busy={busy}
-                onSave={(image, downloadLocation) =>
-                  run(image ? "Photo updated" : "Photo removed", () =>
-                    api(`/api/blog/review/posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ image, download_location: downloadLocation }) }),
-                  )
-                }
-              />
-            )}
 
             {panel === "history" && (
               <ol className="relative grid gap-4 border-l border-slate-200 ml-1.5 text-sm">
@@ -1024,82 +1009,6 @@ function TopicsPanel() {
         </div>
         <Button type="submit" disabled={busy}>Add topic</Button>
       </form>
-    </div>
-  );
-}
-
-interface PhotoResult extends PostImage {
-  download_location: string;
-}
-
-/** Cover preview plus the article photo, with an Unsplash search to change it. */
-function PhotoCard({ post, busy, onSave }: { post: ReviewPost; busy: boolean; onSave: (image: PostImage | null, downloadLocation?: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState(() => post.title.replace(/[^\w\s]/g, " ").split(/\s+/).filter((w) => w.length > 3).slice(0, 3).join(" "));
-  const [results, setResults] = useState<PhotoResult[]>([]);
-  const [error, setError] = useState("");
-  const [searching, setSearching] = useState(false);
-
-  const search = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setSearching(true);
-    setError("");
-    try {
-      setResults((await api<{ photos: PhotoResult[] }>(`/api/blog/review/photos?q=${encodeURIComponent(query)}`)).photos);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  return (
-    <div className="grid gap-3">
-      <div>
-        <p className="text-xs text-slate-500 mb-1">Cover (social preview, made automatically)</p>
-        <img src={coverUrl(post.id)} alt="" width={1200} height={630} className="w-full rounded-lg border border-slate-100" />
-      </div>
-      <div>
-        <p className="text-xs text-slate-500 mb-1">Photo in the article</p>
-        {post.image ? (
-          <>
-            <img src={post.image.thumb} alt={post.image.alt} width={640} height={360} className="w-full rounded-lg aspect-video object-cover" />
-            <p className="text-xs text-slate-500 mt-1">
-              Photo by <a href={withUtm(post.image.author_url)} target="_blank" rel="noopener" className="underline">{post.image.author}</a> on Unsplash
-            </p>
-          </>
-        ) : (
-          <p className="text-sm text-slate-500">No photo. The article shows the cover only.</p>
-        )}
-        <div className="flex gap-2 mt-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen((o) => !o)}>{open ? "Close" : "Change photo"}</Button>
-          {post.image && <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSave(null)}>Remove photo</Button>}
-        </div>
-      </div>
-      {open && (
-        <div className="grid gap-2">
-          <form onSubmit={search} className="flex gap-2">
-            <Input aria-label="Photo search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. tax documents desk" />
-            <Button type="submit" size="sm" disabled={searching}>{searching ? "…" : "Search"}</Button>
-          </form>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
-            {results.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                disabled={busy}
-                title={`Use this photo by ${p.author}`}
-                onClick={() => { onSave({ id: p.id, url: p.url, thumb: p.thumb, alt: p.alt, author: p.author, author_url: p.author_url, page_url: p.page_url }, p.download_location); setOpen(false); }}
-                className="rounded-md overflow-hidden border border-slate-200 hover:ring-2 hover:ring-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-500"
-              >
-                <img src={p.thumb} alt={p.alt} width={320} height={180} loading="lazy" className="w-full aspect-video object-cover" />
-              </button>
-            ))}
-          </div>
-          {results.length > 0 && <p className="text-xs text-slate-500">Photos from Unsplash. The photographer is credited under the photo automatically.</p>}
-        </div>
-      )}
     </div>
   );
 }

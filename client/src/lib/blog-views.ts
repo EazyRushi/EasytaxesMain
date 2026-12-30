@@ -46,7 +46,6 @@ export const listPost = (p: PostListItem): ListPost => ({
   fallbackTopic: p.source_name,
   date: p.published_at,
   minutes: p.minutes,
-  image: p.image ? { thumb: p.image.thumb, url: p.image.url, alt: p.image.alt } : undefined,
 });
 
 export const listBasics = (b: BasicsListItem): ListBasics => ({

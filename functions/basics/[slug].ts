@@ -20,7 +20,6 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
     return new Response(notFound.body, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
   const url = `${SITE_URL}/basics/${page.slug}`;
-  const cover = `${SITE_URL}/blog/cover/${page.slug}.png`;
   return renderPage(
     request,
     env,
@@ -31,7 +30,6 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
       type: "article",
       publishedAt: page.published_at,
       modifiedAt: page.updated_at,
-      image: cover,
       schemas: [
         {
           "@context": "https://schema.org",
@@ -40,7 +38,6 @@ export async function onRequestGet({ request, env, params }: PagesContext<"slug"
           description: page.description,
           url,
           mainEntityOfPage: url,
-          image: cover,
           datePublished: page.published_at,
           dateModified: page.meta.facts_checked || page.updated_at,
           author: ORG_REF,

@@ -183,8 +183,6 @@ export interface ListPost {
   fallbackTopic: string;
   date: string;
   minutes?: number;
-  /** Article photo (Unsplash) if it has one; otherwise the branded cover is used. */
-  image?: { thumb: string; url: string; alt: string };
 }
 export interface ListBasics {
   slug: string;
@@ -239,7 +237,6 @@ const postMeta = (p: ListPost) =>
 
 function featureCard(p: ListPost) {
   return `<a class="ezb-feature" href="/blog/${esc(p.slug)}">
-<span class="ezb-feature-media${p.image ? " ezb-feature-media--photo" : ""}"><img src="${esc(p.image?.url ?? `/blog/cover/${p.slug}.png`)}" alt="${esc(p.image?.alt ?? "")}" width="1200" height="630" /></span>
 <span class="ezb-feature-body">
 <span class="ezb-eyebrow">Latest</span>
 <span class="ezb-feature-title">${esc(p.title)}</span>
@@ -252,7 +249,6 @@ ${postMeta(p)}
 
 function tileCard(p: ListPost) {
   return `<a class="ezb-tile" href="/blog/${esc(p.slug)}">
-<img src="${esc(p.image?.thumb ?? `/blog/cover/${p.slug}.png`)}" alt="${esc(p.image?.alt ?? "")}" width="1200" height="630" loading="lazy" />
 <span class="ezb-tile-body">
 ${postMeta(p)}
 <span class="ezb-tile-title">${esc(p.title)}</span>
