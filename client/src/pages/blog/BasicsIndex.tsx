@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
 import { useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getJson } from "@/lib/blog-api";
@@ -19,5 +21,11 @@ export default function BasicsIndex() {
   }, []);
 
   const html = useMemo(() => basicsIndexPageHtml((data ?? []).map(listBasics), topic, q), [data, topic, q]);
-  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <>
+      <Navbar />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <Footer />
+    </>
+  );
 }

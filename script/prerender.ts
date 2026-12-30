@@ -58,7 +58,7 @@ function fillTemplate(template: string, head: string, body = "") {
 
 export async function prerender() {
   const seo = await import(pathToFileURL(path.join(ROOT, "client/src/lib/seo.ts")).href);
-  const { render } = await import(pathToFileURL(SSR_ENTRY).href);
+  const { render, renderChrome } = await import(pathToFileURL(SSR_ENTRY).href);
   const template = await readFile(path.join(OUT, "index.html"), "utf-8");
   const { PUBLIC_PAGES, APP_ROUTES, SITE_URL, DEFAULT_OG_IMAGE, canonicalUrl, pageSchemas } = seo;
 
@@ -96,7 +96,9 @@ export async function prerender() {
     noindex: true,
     ogImage: DEFAULT_OG_IMAGE,
   })}<!--BLOG_HEAD_END-->`;
-  await writeFile(path.join(OUT, "blog-shell.html"), fillTemplate(template, blogShellHead));
+  // The site's navbar and footer go around the page body (the function fills <!--BLOG_BODY-->).
+  const chrome = renderChrome("/blog");
+  await writeFile(path.join(OUT, "blog-shell.html"), fillTemplate(template, blogShellHead, `${chrome.nav}<!--BLOG_BODY-->${chrome.footer}`));
 
   // 3. Real 404: Cloudflare Pages serves 404.html with a 404 status for unknown paths.
   const notFoundHead = buildHead({

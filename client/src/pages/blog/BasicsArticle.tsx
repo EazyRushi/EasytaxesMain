@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import NotFound from "@/pages/not-found";
@@ -24,6 +26,12 @@ export default function BasicsArticle() {
   useTocSpy([html]);
 
   if ((error as { status?: number } | null)?.status === 404) return <NotFound />;
-  if (!page) return <div className="ezb"><main className="ezb-main"><p className="ezb-meta">{error ? "This guide couldn't load. Please refresh in a moment." : "Loading…"}</p></main></div>;
-  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+  if (!page) return <><Navbar /><div className="ezb"><div className="ezb-wrap ezb-body"><p className="ezb-meta">{error ? "This guide couldn't load. Please refresh in a moment." : "Loading…"}</p></div></div><Footer /></>;
+  return (
+    <>
+      <Navbar />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <Footer />
+    </>
+  );
 }

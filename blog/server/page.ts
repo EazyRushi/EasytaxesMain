@@ -47,8 +47,10 @@ export async function renderPage(request: Request, env: Env, head: PageHead, bod
   const shell = await shellRes.text();
   const html = shell
     .replace(/<!--BLOG_HEAD_START-->[\s\S]*?<!--BLOG_HEAD_END-->/, headHtml(head))
+    // The shell holds the site's navbar and footer around <!--BLOG_BODY-->.
     // data-replace tells main.tsx to render the app fresh instead of hydrating this markup.
-    .replace('<div id="root"></div>', `<div id="root" data-replace>${body}</div>`);
+    .replace('<div id="root">', '<div id="root" data-replace>')
+    .replace("<!--BLOG_BODY-->", () => body);
   return new Response(html, {
     status,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=300" },

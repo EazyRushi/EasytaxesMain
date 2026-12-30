@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
 import { useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPosts, getJson } from "@/lib/blog-api";
@@ -23,5 +25,11 @@ export default function BlogIndex() {
     () => blogHomeHtml((posts.data ?? []).map(listPost), (basics.data ?? []).map(listBasics), topic, q),
     [posts.data, basics.data, topic, q],
   );
-  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <>
+      <Navbar />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <Footer />
+    </>
+  );
 }

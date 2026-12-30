@@ -91,9 +91,10 @@ export function parseArticle(md: string): Parsed {
 
 // Shared pieces -------------------------------------------------------------------------------
 
-function mainNav(active: "blog" | "basics") {
-  const a = (href: string, label: string, on = false) => `<a href="${href}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="ezb-nav" aria-label="Main">${a("/ustax", "Services")}${a("/blog", "Blog", active === "blog")}${a("/basics", "Basics", active === "basics")}${a("/resources", "Resources")}${a("/contact", "Contact")}</nav>`;
+function crumbs(items: { href?: string; label: string }[]) {
+  return `<nav class="ezb-crumbs" aria-label="Breadcrumb">${items
+    .map((i) => (i.href ? `<a href="${i.href}">${esc(i.label)}</a>` : `<span aria-current="page">${esc(i.label)}</span>`))
+    .join('<span aria-hidden="true">/</span>')}</nav>`;
 }
 
 function cta(heading: string, text: string, href: string, label: string) {
@@ -153,23 +154,24 @@ export function articlePageHtml(v: ArticleView): string {
   ].join("");
 
   const topic = topicLabel(v.topic) ?? v.topicFallback;
+  const base = v.kind === "basics" ? { href: "/basics", label: "Tax basics" } : { href: "/blog", label: "Blog" };
+  const topicHref = v.topic ? `${base.href}?topic=${v.topic}` : undefined;
   return `<div class="ezb">
-<aside class="ezb-panel">
-<a class="ezb-brand" href="/blog">Eazytaxes</a>
-${glanceHtml}${tocHtml}${cta(v.cta.heading, v.cta.text, v.cta.href, v.cta.label)}
-</aside>
-<main class="ezb-main">
-${mainNav(v.kind === "basics" ? "basics" : "blog")}
-<article class="ezb-article">
-<header class="ezb-header">
+<header class="ezb-hero ezb-hero--article"><div class="ezb-wrap">
+${crumbs([base, { href: topicHref, label: topic }])}
 <h1>${esc(v.title)}</h1>
-<p class="ezb-meta">${esc(topic)}. ${esc(v.dateLine)}.${v.reviewerName ? ` Reviewed by ${esc(v.reviewerName)}.` : ""}</p>
+<p class="ezb-meta"><span class="ezb-pill">${esc(topic)}</span><span>${esc(v.dateLine)}</span>${v.reviewerName ? `<span>Reviewed by ${esc(v.reviewerName)}</span>` : ""}</p>
+</div></header>
+<div class="ezb-wrap ezb-layout">
+<article class="ezb-article">
 ${p.leadHtml ? `<div class="ezb-lead">${p.leadHtml}</div>` : ""}
-</header>
 ${sectionHtml}
 <footer class="ezb-footer">${footer}</footer>
 </article>
-</main>
+<aside class="ezb-side">
+${glanceHtml}${tocHtml}${cta(v.cta.heading, v.cta.text, v.cta.href, v.cta.label)}
+</aside>
+</div>
 </div>`;
 }
 
@@ -189,13 +191,6 @@ export interface ListBasics {
   title: string;
   topic?: BlogTopic;
   fallbackTopic: string;
-}
-
-function topicsNav(base: "/blog" | "/basics", active?: BlogTopic) {
-  const link = (href: string, label: string, on: boolean) => `<a href="${href}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="ezb-toc" aria-label="Topics"><h2>Topics</h2>${link(base, base === "/blog" ? "All articles" : "All basics", !active)}${BLOG_TOPICS.map((t) =>
-    link(`${base}?topic=${t.slug}`, t.label, active === t.slug),
-  ).join("")}</nav>`;
 }
 
 const basicsRow = (b: ListBasics) =>
@@ -257,6 +252,8 @@ ${postMeta(p)}
 </a>`;
 }
 
+const ctaBand = `<section class="ezb-band"><div><h2>Have a question about your situation?</h2><p>Tell us what's going on and we'll point you to the right service.</p></div><a class="ezb-btn" href="/contact">Book a consultation</a></section>`;
+
 export function blogHomeHtml(posts: ListPost[], basics: ListBasics[], active?: BlogTopic, q?: string): string {
   const query = q?.trim().slice(0, 80) || undefined;
   const searched = query ? posts.filter((p) => matches(query, p.title, p.description, topicLabel(p.topic) ?? p.fallbackTopic)) : posts;
@@ -283,22 +280,19 @@ export function blogHomeHtml(posts: ListPost[], basics: ListBasics[], active?: B
       : `<div class="ezb-grid">${shown.map(tileCard).join("")}</div>`;
 
   return `<div class="ezb ezb--home">
-<aside class="ezb-panel">
-<a class="ezb-brand" href="/blog">Eazytaxes</a>
-${topicsNav("/blog", active)}
-${cta("Have a question?", "Tell us your situation and we will point you to the right service.", "/contact", "Book a consultation")}
-</aside>
-<main class="ezb-main">
-${mainNav("blog")}
-<div class="ezb-intro"><h1>Tax news, in plain words</h1><p>What changed, who it affects and what to do next. Every article links to its official source.</p></div>
-<div class="ezb-browse">
+<header class="ezb-hero"><div class="ezb-wrap">
+<p class="ezb-eyebrow">Eazytaxes blog</p>
+<h1>Tax news, <span>in plain words</span></h1>
+<p class="ezb-intro">What changed, who it affects and what to do next. Every article links to its official source.</p>
 ${searchForm("/blog", query, active, "Search articles, e.g. FBAR, Form 5472, H-1B")}
 ${topicChips("/blog", counts, searched.length, active, query)}
 <p class="ezb-results" role="status">${summary}${clear}</p>
-</div>
+</div></header>
+<div class="ezb-wrap ezb-body">
 <section class="ezb-posts" aria-label="Articles">${listHtml}</section>
-${basicsShown.length ? `<section class="ezb-rows"><h2>Start with the basics</h2><p class="ezb-rows-intro">Plain-English guides to the questions our clients ask most.</p><div class="ezb-rows-grid">${basicsShown.map(basicsRow).join("")}</div><a class="ezb-more" href="/basics${active ? `?topic=${active}` : ""}">See all basics guides <span aria-hidden="true">→</span></a></section>` : ""}
-</main>
+${basicsShown.length ? `<section class="ezb-rows"><h2 class="ezb-h2">Start with the basics</h2><p class="ezb-rows-intro">Plain-English guides to the questions our clients ask most.</p><div class="ezb-rows-grid">${basicsShown.map(basicsRow).join("")}</div><a class="ezb-more" href="/basics${active ? `?topic=${active}` : ""}">See all basics guides <span aria-hidden="true">→</span></a></section>` : ""}
+${ctaBand}
+</div>
 </div>`;
 }
 
@@ -312,20 +306,17 @@ export function basicsIndexPageHtml(basics: ListBasics[], active?: BlogTopic, q?
   const summary = `${shown.length} ${shown.length === 1 ? "guide" : "guides"}${query ? ` for “${esc(query)}”` : ""}${label ? ` in ${esc(label)}` : ""}`;
   const clear = query || active ? ` <a class="ezb-clear" href="/basics">Clear</a>` : "";
   return `<div class="ezb ezb--home">
-<aside class="ezb-panel">
-<a class="ezb-brand" href="/blog">Eazytaxes</a>
-${topicsNav("/basics", active)}
-${cta("Have a question?", "Tell us your situation and we will point you to the right service.", "/contact", "Book a consultation")}
-</aside>
-<main class="ezb-main">
-${mainNav("basics")}
-<div class="ezb-intro"><h1>Tax basics, explained</h1><p>Plain-English guides to the questions our clients ask most, with the official sources.</p></div>
-<div class="ezb-browse">
+<header class="ezb-hero"><div class="ezb-wrap">
+<p class="ezb-eyebrow">Tax basics</p>
+<h1>Tax basics, <span>explained</span></h1>
+<p class="ezb-intro">Plain-English guides to the questions our clients ask most, with the official sources.</p>
 ${searchForm("/basics", query, active, "Search guides, e.g. ITIN, S corp, PFIC")}
 ${topicChips("/basics", counts, searched.length, active, query)}
 <p class="ezb-results" role="status">${summary}${clear}</p>
-</div>
+</div></header>
+<div class="ezb-wrap ezb-body">
 <section class="ezb-rows">${shown.length ? `<div class="ezb-rows-grid">${shown.map(basicsRow).join("")}</div>` : `<div class="ezb-emptybox"><p><strong>No guides match yet.</strong></p><p>Try another word or topic.</p></div>`}</section>
-</main>
+${ctaBand}
+</div>
 </div>`;
 }
