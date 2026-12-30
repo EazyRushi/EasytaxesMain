@@ -13,6 +13,7 @@ export function Navbar() {
     { label: "Home", href: "/" },
     { label: "About Us", href: "/#about-us" },
     { label: "Careers", href: "/careers" },
+    { label: "Blog", href: "/blog" },
     { label: "Resources", href: "/resources" },
     { label: "Contact", href: "/contact" },
   ];
@@ -27,6 +28,9 @@ export function Navbar() {
   ];
 
   const toggleMenu = () => setIsOpen(!isOpen);
+  // The blog link stays highlighted on articles and the basics guides.
+  const isCurrent = (href: string) =>
+    href === "/blog" ? location === "/blog" || location.startsWith("/blog/") || location.startsWith("/basics") : location === href;
 
   // Detect when sections are in viewport
   useEffect(() => {
@@ -85,7 +89,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop Nav - Centered */}
-          <div className="hidden md:flex items-center space-x-10 absolute left-1/2 transform -translate-x-1/2">
+          <div className="hidden xl:flex items-center space-x-8 2xl:space-x-10 absolute left-1/2 transform -translate-x-1/2">
             {navLinks.slice(0, 1).map((link) => (
               <Link
                 key={link.href}
@@ -206,13 +210,13 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`text-[13px] uppercase tracking-widest font-bold transition-all duration-200 relative group ${location === link.href && activeSection !== 'start-here' && activeSection !== 'about-us'
+                  className={`text-[13px] uppercase tracking-widest font-bold transition-all duration-200 relative group ${isCurrent(link.href) && activeSection !== 'start-here' && activeSection !== 'about-us'
                     ? "text-[#3FB9CB]"
                     : "text-black hover:text-[#3FB9CB]"
                     }`}
                 >
                   {link.label}
-                  <span className={`absolute -bottom-1 left-0 h-0.5 bg-[#3FB9CB] transition-all duration-300 ${location === link.href && activeSection !== 'start-here' && activeSection !== 'about-us'
+                  <span className={`absolute -bottom-1 left-0 h-0.5 bg-[#3FB9CB] transition-all duration-300 ${isCurrent(link.href) && activeSection !== 'start-here' && activeSection !== 'about-us'
                     ? 'w-full' : 'w-0 group-hover:w-full'
                     }`}></span>
                 </Link>
@@ -221,7 +225,7 @@ export function Navbar() {
           </div>
 
           {/* Right side - Consultation Button */}
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <a href="https://calendly.com/nikunj-eazytaxes/meeting-with-nikunj-eazytaxes" target="_blank" rel="noopener noreferrer">
               <Button className="bg-[#3FB9CB] hover:bg-[#34a0b0] text-white font-bold px-7 h-11 rounded-full text-sm uppercase tracking-wider shadow-lg shadow-[#3FB9CB]/20 transition-all hover:shadow-xl hover:-translate-y-0.5 active:scale-95">
                 Consultation
@@ -230,7 +234,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="md:hidden flex items-center gap-3">
+          <div className="xl:hidden flex items-center gap-3">
             <div className="flex flex-col text-right">
               <a href="mailto:contact@eazytaxes.com" className="text-[9px] text-slate-600 hover:text-[#3FB9CB]">contact@eazytaxes.com</a>
               <a href="tel:+12068860475" className="text-[9px] text-slate-600 hover:text-[#3FB9CB]">+1 206-886-0475</a>
@@ -247,7 +251,7 @@ export function Navbar() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden absolute top-20 left-0 w-full bg-white border-b border-gray-100 shadow-lg py-4 px-4 flex flex-col space-y-4 animate-in slide-in-from-top-5">
+        <div className="xl:hidden absolute top-20 left-0 w-full bg-white border-b border-gray-100 shadow-lg py-4 px-4 flex flex-col space-y-4 animate-in slide-in-from-top-5">
           {navLinks.map((link) => {
             // Special handling for About Us in mobile menu
             if (link.href === '/#about-us') {
